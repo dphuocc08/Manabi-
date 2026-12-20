@@ -129,7 +129,8 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
     }
 
     const user = snap.user;
-    const initial = escapeHtml(getInitialLetter(user.displayName, user.email));
+    const shortName = user.displayName.trim().split(/\s+/).pop() || user.email;
+    const initial = escapeHtml(getInitialLetter(shortName, user.email));
     const avatarInner = user.avatarUrl
         ? `<img src="${escapeHtml(user.avatarUrl)}" alt="" referrerpolicy="no-referrer" data-avatar-fallback="${initial}" />`
         : initial;
@@ -166,7 +167,7 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
             aria-haspopup="dialog"
             title="Tài khoản: ${escapeHtml(user.displayName)}${user.email ? ` (${escapeHtml(user.email)})` : ""}">
             <span class="lib-user-avatar">${avatarInner}</span>
-            <span class="lib-user-name">${escapeHtml(user.displayName)}</span>
+            <span class="lib-user-name">${escapeHtml(shortName)}</span>
         </button>
     `;
 

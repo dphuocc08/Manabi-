@@ -30,7 +30,7 @@ const USERS = {
         role: "authenticated",
         email: "nguyenvana@example.com",
         app_metadata: { provider: "google", providers: ["google"] },
-        user_metadata: { full_name: "Nguyễn Văn A", name: "Nguyễn Văn A" },
+        user_metadata: { full_name: "Phuoc Dang", name: "Phuoc Dang" },
         created_at: "2026-12-07T00:00:00.000Z"
     },
     userB: {
@@ -443,10 +443,10 @@ try {
             ),
         "Đăng nhập PKCE thành công trên điện thoại"
     );
-    assert.equal(mobileSignedUser, "Nguyễn Văn A");
+    assert.equal(mobileSignedUser, "Dang");
     const mobileCleanHref = await cdp.eval<string>(ms, `location.href`);
     assert.equal(mobileCleanHref, APP_URL);
-    console.log("  ✓ Đăng nhập Google PKCE trên điện thoại thành công (Nguyễn Văn A) & dọn sạch ?code= khỏi URL");
+    console.log("  ✓ Đăng nhập Google PKCE trên điện thoại, hiển thị Dang và dọn sạch ?code= khỏi URL");
 
     // Xóa toàn bộ dữ liệu để bắt đầu kịch bản Máy tính dùng chung từ trạng thái Khách có dữ liệu cũ
     await cdp.eval(ms, `localStorage.clear()`);
@@ -538,6 +538,8 @@ try {
     assert.equal(streakBeforeImport, "0 ngày");
 
     await cdp.eval(ds, `document.getElementById("auth-user-menu-btn")?.click()`);
+    assert.equal(await cdp.eval(ds, `document.getElementById("account-dialog-name")?.textContent`), "Phuoc Dang");
+    assert.equal(await cdp.eval(ds, `document.querySelector(".lib-user-avatar")?.textContent?.trim()`), "D");
     await cdp.eval(ds, `document.getElementById("account-open-guest-import-btn")?.click()`);
     await waitFor(
         () =>
@@ -622,7 +624,7 @@ try {
                 ds,
                 `(() => {
                     const name = document.querySelector("#auth-user-menu-btn .lib-user-name")?.textContent?.trim();
-                    if (name !== "Trần Thị B" || document.querySelectorAll("#units-container details").length === 0) return null;
+                    if (name !== "B" || document.querySelectorAll("#units-container details").length === 0) return null;
                     const dlg = document.getElementById("guest-import-dialog");
                     return {
                         userName: name,
@@ -636,7 +638,7 @@ try {
         "Tài khoản B đăng nhập trên cùng trình duyệt"
     );
 
-    assert.equal(stateB.userName, "Trần Thị B");
+    assert.equal(stateB.userName, "B");
     assert.equal(stateB.importDialogOpen, false);
     assert.equal(stateB.streak, "0 ngày");
     assert.equal(stateB.mistake, "0 từ (N3)");
@@ -653,7 +655,7 @@ try {
             ),
         "Khôi phục phiên B sau khi mở lại trang"
     );
-    assert.equal(reloadedB, "Trần Thị B");
+    assert.equal(reloadedB, "B");
     console.log("  ✓ Mở lại trang: phiên đăng nhập của Tài khoản B tự khôi phục chính xác");
 
     console.log("\nHoàn tất kiểm thử E2E Trình duyệt (Điện thoại + Máy tính) Giai đoạn 2!");
