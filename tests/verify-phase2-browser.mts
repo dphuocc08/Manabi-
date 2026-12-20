@@ -439,11 +439,12 @@ try {
         () =>
             cdp!.eval<string | null>(
                 ms,
-                `document.querySelector("#auth-user-menu-btn .lib-user-name")?.textContent?.trim() || null`
+                `document.getElementById("auth-user-menu-btn")?.textContent?.trim() || null`
             ),
         "Đăng nhập PKCE thành công trên điện thoại"
     );
     assert.equal(mobileSignedUser, "Dang");
+    assert.equal(await cdp.eval(ms, `document.querySelector("#auth-user-menu-btn img, #auth-user-menu-btn .lib-user-avatar") === null`), true);
     const mobileCleanHref = await cdp.eval<string>(ms, `location.href`);
     assert.equal(mobileCleanHref, APP_URL);
     console.log("  ✓ Đăng nhập Google PKCE trên điện thoại, hiển thị Dang và dọn sạch ?code= khỏi URL");
@@ -539,7 +540,8 @@ try {
 
     await cdp.eval(ds, `document.getElementById("auth-user-menu-btn")?.click()`);
     assert.equal(await cdp.eval(ds, `document.getElementById("account-dialog-name")?.textContent`), "Phuoc Dang");
-    assert.equal(await cdp.eval(ds, `document.querySelector(".lib-user-avatar")?.textContent?.trim()`), "D");
+    assert.equal(await cdp.eval(ds, `document.getElementById("auth-user-menu-btn")?.textContent?.trim()`), "Dang");
+    assert.equal(await cdp.eval(ds, `document.querySelector("#auth-user-menu-btn img, #auth-user-menu-btn .lib-user-avatar") === null`), true);
     await cdp.eval(ds, `document.getElementById("account-open-guest-import-btn")?.click()`);
     await waitFor(
         () =>

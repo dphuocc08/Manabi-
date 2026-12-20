@@ -24,11 +24,6 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
     return document.getElementById(id) as T | null;
 }
 
-function getInitialLetter(name: string, email: string): string {
-    const src = (name || email || "U").trim();
-    return (src[0] || "U").toUpperCase();
-}
-
 function setAuthModalFeedback(
     message: string | null,
     kind: "error" | "success" | "info" = "error"
@@ -130,10 +125,6 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
 
     const user = snap.user;
     const shortName = user.displayName.trim().split(/\s+/).pop() || user.email;
-    const initial = escapeHtml(getInitialLetter(shortName, user.email));
-    const avatarInner = user.avatarUrl
-        ? `<img src="${escapeHtml(user.avatarUrl)}" alt="" referrerpolicy="no-referrer" data-avatar-fallback="${initial}" />`
-        : initial;
 
     let syncBadgeHtml = "";
     if (snap.syncStatus.kind === "pending" && snap.syncStatus.pendingCount > 0) {
@@ -166,22 +157,9 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
             class="lib-user-btn"
             aria-haspopup="dialog"
             title="Tài khoản: ${escapeHtml(user.displayName)}${user.email ? ` (${escapeHtml(user.email)})` : ""}">
-            <span class="lib-user-avatar">${avatarInner}</span>
             <span class="lib-user-name">${escapeHtml(shortName)}</span>
         </button>
     `;
-
-    const avatarImg = slot.querySelector<HTMLImageElement>("img[data-avatar-fallback]");
-    if (avatarImg) {
-        avatarImg.addEventListener(
-            "error",
-            () => {
-                const parent = avatarImg.parentElement;
-                if (parent) parent.textContent = avatarImg.dataset.avatarFallback || "U";
-            },
-            { once: true }
-        );
-    }
 }
 
 function syncAuthModalBusyState(snap: AuthSnapshot): void {
