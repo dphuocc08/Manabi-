@@ -287,7 +287,11 @@ function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
     const completedBatches = Storage.getCompletedBatches();
     const lastCompleted = Storage.getLastCompletedBatch();
 
-    if (lastCompleted) {
+    const newerBatch = lastCompleted && ordered.some(entry => {
+        const result = completedBatches[entry.batch.batchKey];
+        return result && Date.parse(result.lastPlayedAt) > Date.parse(lastCompleted.completedAt);
+    });
+    if (lastCompleted && !newerBatch) {
         if (!isValidManifestUnit(lastCompleted.levelId, lastCompleted.unitId)) {
             Storage.clearLastCompletedBatch();
         } else if (lastCompleted.levelId === state.currentLevel) {

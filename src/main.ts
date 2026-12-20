@@ -19,6 +19,7 @@ import * as Storage from "./storage";
 import * as Study from "./study";
 import * as Summary from "./summary-view";
 import { initOutboxMutationBridge } from "./sync/outbox";
+import { initProgressSync } from "./sync/controller";
 import * as Theme from "./theme";
 
 function goHome(): void {
@@ -255,6 +256,20 @@ async function init(): Promise<void> {
         await refreshScreenForActiveAccount();
     }
 
+    initProgressSync(() => {
+        if (document.getElementById("selection-screen")?.classList.contains("hidden")) return;
+        HomeView.renderContinueCard();
+        HomeView.renderGlobalStats();
+        HomeView.renderMistakeBanner();
+        const expanded = new Set(Array.from(
+            document.querySelectorAll("#units-container details.lib-unit[open]"), unit => unit.id
+        ));
+        HomeView.renderUnitsList();
+        document.querySelectorAll<HTMLDetailsElement>("#units-container details.lib-unit").forEach(unit => {
+            unit.open = expanded.has(unit.id);
+        });
+        Study.renderStudyHub();
+    });
     initChatbotWidget();
 }
 

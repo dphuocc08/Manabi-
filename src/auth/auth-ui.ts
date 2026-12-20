@@ -1,12 +1,11 @@
 import { escapeHtml } from "../state";
-import { subscribeOutboxChanges } from "../sync/outbox";
+import { syncNow } from "../sync/controller";
 import type { AuthSnapshot } from "./auth-manager";
 import {
     confirmGuestDataImport,
     deferGuestDataImport,
     getAuthSnapshot,
     openManualGuestImportPrompt,
-    refreshOutboxStatusForActiveUser,
     setAuthNotice,
     signInWithEmailPassword,
     signOutCurrentAccount,
@@ -146,14 +145,16 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
         `;
     } else if (snap.syncStatus.kind === "error") {
         syncBadgeHtml = `
-            <span id="auth-sync-pill" class="lib-sync-pill is-error" title="${escapeHtml(snap.syncStatus.errorMessage || "Lỗi đồng bộ")}">
+            <button type="button" id="auth-sync-pill" class="lib-sync-pill is-error" title="${escapeHtml(snap.syncStatus.errorMessage || "Lỗi đồng bộ")}">
                 <span>↻ Thử lại</span>
-            </span>
+            </button>
         `;
+    } else if (snap.syncStatus.kind === "syncing") {
+        syncBadgeHtml = '<span id="auth-sync-pill" class="hidden md:inline-flex lib-sync-pill is-syncing">Đang đồng bộ…</span>';
     } else {
         syncBadgeHtml = `
-            <span id="auth-sync-pill" class="hidden md:inline-flex lib-sync-pill is-synced" title="Không gian dữ liệu riêng theo tài khoản">
-                <span>✓ Đã lưu riêng</span>
+            <span id="auth-sync-pill" class="hidden md:inline-flex lib-sync-pill is-synced">
+                <span>✓ Đã đồng bộ</span>
             </span>
         `;
     }
@@ -245,11 +246,18 @@ function syncAccountDialog(snap: AuthSnapshot): void {
         emailEl.textContent = snap.user.email || `ID: ${snap.user.id.slice(0, 8)}…`;
     }
     if (statusEl) {
-        if (snap.syncStatus.pendingCount > 0) {
-            statusEl.textContent = `Tiến độ học đang tách riêng cho tài khoản này (${snap.syncStatus.pendingCount} thao tác đang xếp hàng chờ đồng bộ).`;
+        const status = snap.syncStatus;
+        if (status.kind === "error") {
+            statusEl.textContent = status.errorMessage || "Đồng bộ chưa thành công.";
+        } else if (status.kind === "syncing") {
+            statusEl.textContent = "Đang đồng bộ tiến độ…";
+        } else if (status.pendingCount > 0) {
+            statusEl.textContent = `Đã lưu trên máy. Còn ${status.pendingCount} thao tác chờ đồng bộ.`;
+        } else if (status.lastSyncedAt) {
+            const time = new Date(status.lastSyncedAt).toLocaleTimeString("vi-VN");
+            statusEl.textContent = `Đã đồng bộ lúc ${time}. Bài đang làm dở được lưu trên thiết bị này.`;
         } else {
-            statusEl.textContent =
-                "Tiến độ, sổ tay từ sai, quiz đang làm và hàng chờ đồng bộ trên thiết bị này được tách riêng cho tài khoản của bạn.";
+            statusEl.textContent = "Đã lưu trên thiết bị này.";
         }
     }
     if (manualImportBtn) {
@@ -321,6 +329,10 @@ export function setupAuthUi(): void {
     const headerSlot = byId("auth-header-slot");
     headerSlot?.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;
+        if (target.closest("#auth-sync-pill.is-error")) {
+            void syncNow();
+            return;
+        }
         if (target.closest("#header-register-btn")) {
             openAuthModal("register");
             return;
@@ -444,9 +456,7 @@ export function setupAuthUi(): void {
         deferGuestDataImport();
     });
 
-    subscribeOutboxChanges(() => {
-        void refreshOutboxStatusForActiveUser();
-    });
+    byId("account-sync-now")?.addEventListener("click", () => void syncNow());
 
     subscribeAuthState((snap) => {
         renderHeaderSlot(snap);

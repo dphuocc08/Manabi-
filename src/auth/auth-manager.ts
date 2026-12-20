@@ -325,6 +325,22 @@ export function setAuthNotice(notice: AuthNotice | null): void {
     emitSnapshot();
 }
 
+export function setSyncStatus(
+    userId: string,
+    kind: SyncStatusSnapshot["kind"],
+    errorMessage?: string,
+    pendingCount = snapshot.syncStatus.pendingCount
+): void {
+    if (snapshot.user?.id !== userId || Storage.getActiveUserId() !== userId) return;
+    snapshot.syncStatus = {
+        kind,
+        pendingCount: kind === "synced" ? 0 : pendingCount,
+        lastSyncedAt: kind === "synced" ? new Date().toISOString() : snapshot.syncStatus.lastSyncedAt,
+        errorMessage
+    };
+    emitSnapshot();
+}
+
 export async function refreshOutboxStatusForActiveUser(): Promise<void> {
     const uid = snapshot.user?.id || null;
     if (!uid) {
@@ -346,9 +362,9 @@ export async function refreshOutboxStatusForActiveUser(): Promise<void> {
     snapshot = {
         ...snapshot,
         syncStatus: {
-            kind: pendingCount > 0 ? "pending" : "synced",
-            pendingCount,
-            lastSyncedAt: snapshot.syncStatus.lastSyncedAt
+            ...snapshot.syncStatus,
+            kind: pendingCount > 0 ? "pending" : snapshot.syncStatus.kind,
+            pendingCount
         },
         hasManualGuestImport: Boolean(
             Storage.inspectImportableGuestData(uid, { ignoreSessionDismiss: true })
@@ -408,7 +424,7 @@ async function applyUserTransitionInternal(
         signingIn: false,
         syncStatus: nextUserId
             ? {
-                  kind: pendingCount > 0 ? "pending" : "synced",
+                  kind: pendingCount > 0 ? "pending" : "syncing",
                   pendingCount,
                   lastSyncedAt: null
               }

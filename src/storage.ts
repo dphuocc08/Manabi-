@@ -149,6 +149,7 @@ function safeSetItem(key: string, value: string): boolean {
         globalThis.localStorage.setItem(key, value);
         return true;
     } catch {
+        if (suppressMutationEmit) throw new Error("Không thể lưu tiến độ đã tải về máy.");
         return false;
     }
 }
@@ -177,7 +178,8 @@ function readJson<T>(key: string, fallback: T): T {
 function writeJson(key: string, value: unknown): boolean {
     try {
         return safeSetItem(key, JSON.stringify(value));
-    } catch {
+    } catch (error) {
+        if (suppressMutationEmit) throw error;
         return false;
     }
 }
@@ -328,14 +330,20 @@ export function scheduleReview(id: number, correct: boolean): void {
     const stage = correct
         ? Math.min((previous?.stage ?? -1) + 1, REVIEW_INTERVALS.length - 1)
         : -1;
-    today.setDate(today.getDate() + (correct ? REVIEW_INTERVALS[stage] : 0));
-    const entry: ReviewEntry = { due: today.getTime(), stage };
+    // Send local midnights so a different stage on the server still respects DST.
+    const dueDates = REVIEW_INTERVALS.map(days => {
+        const date = new Date(today);
+        return date.setDate(date.getDate() + days);
+    });
+    const entry: ReviewEntry = { due: correct ? dueDates[stage] : today.getTime(), stage };
     schedule[String(numId)] = entry;
     writeJson(key, schedule);
 
     emitMutation("review_answer", {
         vocabId: numId,
         correct: Boolean(correct),
+        dayStart: today.getTime(),
+        dueDates,
         due: entry.due,
         stage: entry.stage
     });
@@ -1022,6 +1030,7 @@ export function importGuestDataIntoCurrentUser(): {
             userReviews[idStr] = { due: gRev.due, stage: gRev.stage };
             emitMutation("review_answer", {
                 vocabId: Number(idStr),
+                imported: true,
                 correct: gRev.stage >= 0,
                 due: gRev.due,
                 stage: gRev.stage
@@ -1056,7 +1065,7 @@ export function importGuestDataIntoCurrentUser(): {
         const noonDate = parseDateKeyAtNoon(dateKey) || new Date(dayInt * DAY_MS);
         emitMutation(
             "study_activity",
-            { delta: guestCount, studyCount: userLog[dateKey] },
+            { delta: guestCount, studyCount: userLog[dateKey], imported: true },
             noonDate
         );
     }
@@ -1173,9 +1182,9 @@ export function applyServerSyncDelta(userId: string, delta: ServerSyncDelta): vo
                     ? Math.max(prev.bestPct, Math.round(row.best_pct))
                     : Math.round(row.best_pct);
                 const lastPlayedAt =
-                    prev && prev.lastPlayedAt > row.last_played_at
+                    prev && Date.parse(prev.lastPlayedAt) > Date.parse(row.last_played_at)
                         ? prev.lastPlayedAt
-                        : row.last_played_at;
+                        : new Date(row.last_played_at).toISOString();
                 batches[row.batch_key] = {
                     bestPct,
                     total: row.total || prev?.total || 0,

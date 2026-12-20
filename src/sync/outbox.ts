@@ -13,6 +13,16 @@ let fallbackSeq = 1;
 const memoryFallbackByUser = new Map<string, OutboxEvent[]>();
 const listeners = new Set<OutboxChangeListener>();
 let bridgeBound = false;
+let mutationVersion = 0;
+const writing = new Set<Promise<OutboxEvent | null>>();
+
+export function outboxVersion(): number {
+    return mutationVersion;
+}
+
+export async function flushOutboxWrites(): Promise<void> {
+    await Promise.all(writing);
+}
 
 function generateUuid(): string {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -132,21 +142,21 @@ export async function listUserOutboxEvents(
 
     try {
         const db = await openOutboxDb();
-        return await new Promise<OutboxEvent[]>((resolve, reject) => {
+        const persisted = await new Promise<OutboxEvent[]>((resolve, reject) => {
             const tx = db.transaction(OUTBOX_STORE, "readonly");
             const store = tx.objectStore(OUTBOX_STORE);
             const idx = store.index("by_user");
-            const req = idx.getAll(IDBKeyRange.only(cleanUid));
-            req.onsuccess = () => {
-                const rows = ((req.result as OutboxEvent[]) || [])
-                    .filter((row) => row.userId === cleanUid)
-                    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
-                resolve(typeof limit === "number" && limit > 0 ? rows.slice(0, limit) : rows);
-            };
+            const req = idx.getAll(IDBKeyRange.only(cleanUid), limit);
+            req.onsuccess = () => resolve(req.result as OutboxEvent[]);
             req.onerror = () => reject(req.error || new Error("Không thể đọc outbox"));
         });
-    } catch {
+        const fallback = memoryFallbackByUser.get(cleanUid);
+        if (!fallback?.length) return persisted;
+        const rows = persisted.concat(fallback).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        return rows.slice(0, limit);
+    } catch (error) {
         const rows = (memoryFallbackByUser.get(cleanUid) || []).slice();
+        if (!rows.length && hasIndexedDb()) throw error;
         return typeof limit === "number" && limit > 0 ? rows.slice(0, limit) : rows;
     }
 }
@@ -161,7 +171,7 @@ export async function countUserOutboxEvents(userId: string): Promise<number> {
             const tx = db.transaction(OUTBOX_STORE, "readonly");
             const idx = tx.objectStore(OUTBOX_STORE).index("by_user");
             const req = idx.count(IDBKeyRange.only(cleanUid));
-            req.onsuccess = () => resolve(Number(req.result || 0));
+            req.onsuccess = () => resolve(req.result + (memoryFallbackByUser.get(cleanUid)?.length ?? 0));
             req.onerror = () => reject(req.error || new Error("Không thể đếm outbox"));
         });
     } catch {
@@ -177,9 +187,12 @@ export async function ackUserOutboxEvents(
     if (!cleanUid || !Array.isArray(eventIds) || eventIds.length === 0) return 0;
     const idSet = new Set(eventIds);
 
-    try {
+    const list = memoryFallbackByUser.get(cleanUid) || [];
+    const fromMemory = list.filter(e => idSet.has(e.eventId)).length;
+    let removed = 0;
+    if (fromMemory < idSet.size) {
         const db = await openOutboxDb();
-        const removed = await new Promise<number>((resolve, reject) => {
+        removed = await new Promise<number>((resolve, reject) => {
             const tx = db.transaction(OUTBOX_STORE, "readwrite");
             const store = tx.objectStore(OUTBOX_STORE);
             const idx = store.index("by_user");
@@ -194,28 +207,28 @@ export async function ackUserOutboxEvents(
                     cursor.delete();
                     deletedCount++;
                 }
-                cursor.continue();
+                if (deletedCount < idSet.size - fromMemory) cursor.continue();
             };
             tx.oncomplete = () => resolve(deletedCount);
             tx.onerror = () => reject(tx.error || new Error("Không thể xóa mục đã đồng bộ"));
         });
-        await notifyListeners(cleanUid);
-        return removed;
-    } catch {
-        const list = memoryFallbackByUser.get(cleanUid) || [];
-        const remaining = list.filter((e) => !idSet.has(e.eventId));
-        const deletedCount = list.length - remaining.length;
-        memoryFallbackByUser.set(cleanUid, remaining);
-        await notifyListeners(cleanUid);
-        return deletedCount;
     }
+    if (fromMemory) {
+        const current = memoryFallbackByUser.get(cleanUid) || [];
+        memoryFallbackByUser.set(cleanUid, current.filter(e => !idSet.has(e.eventId)));
+    }
+    await notifyListeners(cleanUid);
+    return removed + fromMemory;
 }
 
 export function initOutboxMutationBridge(): void {
     if (bridgeBound) return;
     bridgeBound = true;
     Storage.registerMutationListener((notification) => {
-        void enqueueOutboxEvent(notification);
+        mutationVersion++;
+        const write = enqueueOutboxEvent(notification);
+        writing.add(write);
+        void write.finally(() => writing.delete(write));
     });
 }
 

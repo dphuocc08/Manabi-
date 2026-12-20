@@ -514,6 +514,73 @@ try {
             /permission denied/i
         );
         ok("Phiên ẩn danh (anon) bị thu hồi toàn bộ quyền truy cập trực tiếp vào bảng tiến độ");
+
+        await pg.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261220000001_sync_progress.sql"), "utf8"));
+        const { exchangeProgress } = await vite.ssrLoadModule("/src/sync/progress.ts");
+        const syncSql = "select public.sync_progress($1, $2::jsonb, $3) as result";
+        const uid = crypto.randomUUID();
+        await pg.query("insert into auth.users(id) values ($1)", [uid]);
+        async function send(owner: string, events: unknown[], since: number) {
+            const response = await runAsSession("authenticated", uid, syncSql, [
+                owner, JSON.stringify(events), since
+            ]);
+            return response.rows[0].result;
+        }
+        await assert.rejects(() => send(USER_A.id, [], 0), /Account changed/);
+        await assert.rejects(() => runAsSession("anon", null, syncSql, [uid, "[]", 0]), /permission denied/i);
+        Storage.setActiveUser(uid);
+        const phone = new MemoryStorage();
+        const desktop = new MemoryStorage();
+        g.localStorage = phone;
+        Storage.setVocabSaved(77, true);
+        Storage.addWrongId(77);
+        Storage.scheduleReview(77, false);
+        Storage.recordStudyActivity(2);
+        Storage.recordBatchCompletion("n3-test", 9, 10);
+        Storage.setDailyGoal(50);
+        await Outbox.flushOutboxWrites();
+        const pending = await Outbox.listUserOutboxEvents(uid);
+        assert.ok(pending.length >= 6);
+        await assert.rejects(() => send(uid, [...pending, { ...pending[0], userId: USER_A.id }], 0));
+        assert.equal((await send(uid, [], 0)).vocabStates.length, 0);
+        await assert.rejects(() => exchangeProgress(uid, async (...args: Parameters<typeof send>) => {
+            await send(...args);
+            throw new Error("lost response");
+        }), /lost response/);
+        assert.equal(await Outbox.countUserOutboxEvents(uid), pending.length);
+        await exchangeProgress(uid, send);
+        assert.equal(await Outbox.countUserOutboxEvents(uid), 0);
+        g.localStorage = desktop;
+        await exchangeProgress(uid, send);
+        assert.deepEqual(Storage.getSavedVocabIds(), [77]);
+        assert.equal(Storage.getReviewSchedule()[77].stage, -1);
+        assert.equal(Storage.getDailyLog()[Storage.formatLocalDateKey()], 2);
+        assert.equal(Storage.getDailyGoal(), 50);
+        Storage.recordStudyActivity(1);
+        Storage.setVocabSaved(77, false);
+        Storage.recordBatchCompletion("n3-test", 4, 10);
+        Storage.scheduleReview(77, true);
+        let inFlight = true;
+        await exchangeProgress(uid, async (...args: Parameters<typeof send>) => {
+            const reply = await send(...args);
+            if (inFlight) {
+                inFlight = false;
+                Storage.removeWrongId(77);
+                Storage.addMasteredId(77);
+            }
+            return reply;
+        });
+        g.localStorage = phone;
+        await exchangeProgress(uid, send);
+        assert.deepEqual(Storage.getSavedVocabIds(), []);
+        assert.deepEqual(Storage.getWrongIds(), []);
+        assert.deepEqual(Storage.getMasteredIds(), [77]);
+        assert.equal(Storage.getCompletedBatches()["n3-test"].bestPct, 90);
+        assert.equal(Storage.getDailyLog()[Storage.formatLocalDateKey()], 3);
+        assert.equal(Storage.getReviewSchedule()[77].stage, 0);
+        assert.equal(await exchangeProgress(uid, send), false);
+        assert.equal(await Outbox.countUserOutboxEvents(USER_A.id), outboxCountA);
+        ok("Đồng bộ hai máy, gỡ từ, giữ điểm cao, đổi dữ liệu lúc gửi, gửi lại và phân quyền");
     } finally {
         await pg.close();
     }

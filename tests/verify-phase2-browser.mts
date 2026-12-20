@@ -143,6 +143,7 @@ async function waitFor<T>(
 // 1. Khởi tạo máy chủ Mock Supabase GoTrue OAuth2 PKCE
 let nextOAuthBehavior: "cancel" | "userA" | "userB" = "cancel";
 let lastAuthorizeRedirectTo = "";
+let syncedEvents: string[] = [];
 
 const authServer = http.createServer(async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
@@ -155,6 +156,20 @@ const authServer = http.createServer(async (req, res) => {
     }
 
     const reqUrl = new URL(req.url || "/", `http://127.0.0.1:${AUTH_PORT}`);
+
+    if (reqUrl.pathname === "/rest/v1/rpc/sync_progress" && req.method === "POST") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(Buffer.from(chunk));
+        const request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        syncedEvents.push(...request.p_events.map((event: {type: string}) => event.type));
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+            userId: request.p_user_id,
+            revision: syncedEvents.length + 1,
+            vocabStates: [], completedBatches: [], studyDays: []
+        }));
+        return;
+    }
 
     if (reqUrl.pathname === "/auth/v1/authorize") {
         const redirectTo = reqUrl.searchParams.get("redirect_to") || APP_URL;
@@ -469,6 +484,15 @@ try {
         `(() => {
             localStorage.clear();
             const d = ${fixtureRaw};
+            const today = new Date();
+            const localDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000;
+            for (const key of Object.keys(d)) {
+                if (key.startsWith("mimi_study_day_")) delete d[key];
+            }
+            d["mimi_study_day_" + localDay] = "1";
+            d["mimi_study_day_" + (localDay - 1)] = "1";
+            const dateKey = new Date(localDay * 86400000).toISOString().slice(0, 10);
+            d.mimi_daily_study_log = JSON.stringify({ [dateKey]: 15 });
             for (const [k, v] of Object.entries(d)) localStorage.setItem(k, v);
             location.reload();
         })()`
@@ -542,6 +566,12 @@ try {
     assert.equal(afterImportA.streak, "2 ngày");
     assert.equal(afterImportA.mistake, "1 từ (N3)");
     assert.match(afterImportA.syncPill, /Chờ đồng bộ/);
+    await waitFor(
+        () => cdp!.eval<boolean>(ds, `document.getElementById("auth-sync-pill")?.textContent.includes("Đã đồng bộ")`),
+        "Gửi dữ liệu khách sau khi nhập vào tài khoản"
+    );
+    assert.ok(syncedEvents.includes("vocab_saved") && syncedEvents.includes("batch_completed"));
+    assert.equal(syncedEvents.filter(type => type === "study_activity").length, 2);
     console.log(`  ✓ Tài khoản A gộp dữ liệu Khách thành công (streak ${afterImportA.streak}, sổ tay ${afterImportA.mistake}, ${afterImportA.syncPill})`);
 
     // A mở màn hình Quiz đang học rồi bấm Đăng xuất ngay từ header -> phải đóng màn hình Quiz về trang chủ Khách ngay lập tức!
