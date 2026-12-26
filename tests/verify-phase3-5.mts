@@ -25,6 +25,7 @@ import {
     normalizeBasePath,
     resolveBasePath
 } from "../src/base-path.ts";
+import { createDataFetch } from "./data-fetch.mts";
 
 const root = process.cwd();
 let passed = 0;
@@ -62,15 +63,6 @@ g.window = g;
 g.addEventListener = evtTarget.addEventListener.bind(evtTarget);
 g.removeEventListener = evtTarget.removeEventListener.bind(evtTarget);
 g.dispatchEvent = evtTarget.dispatchEvent.bind(evtTarget);
-g.fetch = async (url: string) => {
-    const clean = String(url).replace(/^\/[^/]+\/(data\/)/, "$1").replace(/^\//, "");
-    const file = path.join(root, clean);
-    if (!fs.existsSync(file)) return new Response("not found", { status: 404 });
-    return new Response(fs.readFileSync(file), {
-        status: 200,
-        headers: { "content-type": "application/json" }
-    });
-};
 
 // =========================================================================
 // NHÓM A — Build & Base Path (A01..A06)
@@ -158,6 +150,7 @@ const vite = await createServer({
 });
 
 try {
+    g.fetch = createDataFetch(vite.config);
     const Config = await vite.ssrLoadModule("/src/config.ts");
     const ContentIds = await vite.ssrLoadModule("/src/content-ids.ts");
     const Storage = await vite.ssrLoadModule("/src/storage.ts");
@@ -171,9 +164,9 @@ try {
 
     // A06: Auth callback URL theo origin + BASE_URL
     g.location = { origin: "https://dphuocc08.github.io", href: "https://dphuocc08.github.io/" };
-    const appRoot = Config.getAppRootUrl();
-    assert.equal(appRoot, "https://dphuocc08.github.io/");
-    assert.equal(Config.assetUrl("data/manifest.json"), "/data/manifest.json");
+    const expectedBase = normalizeBasePath(process.env.VITE_BASE_PATH);
+    assert.equal(Config.getAppRootUrl(), g.location.origin + expectedBase);
+    assert.equal(Config.assetUrl("data/manifest.json"), expectedBase + "data/manifest.json");
     ok("A06", "Auth callback URL & assetUrl hoạt động đúng theo import.meta.env.BASE_URL");
 
     // =========================================================================

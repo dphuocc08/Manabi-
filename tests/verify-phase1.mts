@@ -12,6 +12,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { getProductionBasePath } from "../src/base-path.ts";
+import { createDataFetch } from "./data-fetch.mts";
 
 const root = process.cwd();
 let passed = 0;
@@ -37,12 +38,6 @@ g.window = g;
 g.addEventListener = target.addEventListener.bind(target);
 g.removeEventListener = target.removeEventListener.bind(target);
 g.dispatchEvent = target.dispatchEvent.bind(target);
-g.fetch = async (url: string) => {
-    const rel = String(url).replace(/^\//, "");
-    const file = path.join(root, rel);
-    if (!fs.existsSync(file)) return new Response("not found", { status: 404 });
-    return new Response(fs.readFileSync(file), { status: 200, headers: { "content-type": "application/json" } });
-};
 
 const fixture = JSON.parse(
     fs.readFileSync(path.join(root, "tests/fixtures/phase0-legacy-storage.json"), "utf8")
@@ -54,6 +49,7 @@ const before = JSON.stringify(fixture);
 console.log("1) Dữ liệu bản cũ sau nâng cấp");
 const server = await createServer({ root, logLevel: "error", server: { middlewareMode: true }, appType: "custom" });
 try {
+    g.fetch = createDataFetch(server.config);
     const Storage = await server.ssrLoadModule("/src/storage.ts");
     const State = await server.ssrLoadModule("/src/state.ts");
     const Quiz = await server.ssrLoadModule("/src/quiz-controller.ts");
