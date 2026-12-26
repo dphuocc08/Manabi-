@@ -40,10 +40,15 @@ jobs:
 
       - name: Build production bundle (Vite)
         env:
-          VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || '/Vocabulary-mimikra-oberuN3/' }}
+          VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || format('/{0}/', github.event.repository.name) }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || '' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || '' }}
         run: npx vite build
+
+      - name: Run automated verification suite
+        env:
+          VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || format('/{0}/', github.event.repository.name) }}
+        run: npm test
 
       - name: Upload Pages artifact (main branch only)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

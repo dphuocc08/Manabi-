@@ -329,14 +329,16 @@ export function setSyncStatus(
     userId: string,
     kind: SyncStatusSnapshot["kind"],
     errorMessage?: string,
-    pendingCount = snapshot.syncStatus.pendingCount
+    pendingCount = snapshot.syncStatus.pendingCount,
+    errorCategory?: SyncStatusSnapshot["errorCategory"]
 ): void {
     if (snapshot.user?.id !== userId || Storage.getActiveUserId() !== userId) return;
     snapshot.syncStatus = {
         kind,
         pendingCount: kind === "synced" ? 0 : pendingCount,
         lastSyncedAt: kind === "synced" ? new Date().toISOString() : snapshot.syncStatus.lastSyncedAt,
-        errorMessage
+        errorMessage,
+        errorCategory
     };
     emitSnapshot();
 }

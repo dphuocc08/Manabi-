@@ -1,4 +1,5 @@
 import * as Audio from "./audio";
+import { canonicalizeBatchKey } from "./content-ids";
 import * as Engine from "./quiz-engine";
 import {
     escapeHtml,
@@ -125,7 +126,9 @@ export function validateSavedSessionForLoadedData(saved: SavedActiveSession | nu
     if (!saved) return null;
     if (!isValidManifestUnit(saved.levelId, saved.unitId)) return null;
 
-    const found = findUnitAndBatch(saved.unitId, saved.part);
+    const found =
+        findUnitAndBatch(saved.unitId, saved.batchKey) ||
+        findUnitAndBatch(saved.unitId, saved.part);
     if (!found) return null;
 
     const { levelMeta, unit, batch } = found;
@@ -213,7 +216,7 @@ export function startUnitAllQuiz(unitId: string): void {
 
     launchQuiz(unit.items, {
         label: `${unit.code} • Toàn bộ (${unit.items.length} từ)`,
-        batchKey: `${unit.id}::ALL`,
+        batchKey: canonicalizeBatchKey(`${unit.id}::ALL`),
         levelId: unit.level || state.currentLevel,
         unitId: unit.id,
         unitCode: unit.code,

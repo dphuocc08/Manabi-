@@ -1,3 +1,4 @@
+import { canonicalizeBatchKey, getBatchLookupKeys } from "./content-ids";
 import type {
     AnswerHistoryEntry,
     CompletedBatchRecord,
@@ -30,6 +31,8 @@ export const LEGACY_KEYS = {
 } as const;
 
 const GUEST_CLAIM_LEDGER_KEY = "mimi_guest_import_claimed";
+const STORAGE_SCHEMA_VERSION_KEY = "mimi_storage_schema_version";
+export const STORAGE_SCHEMA_VERSION = 2;
 const STUDY_DAY_PREFIX = "mimi_study_day_";
 const DAY_MS = 86400000;
 
@@ -431,6 +434,118 @@ export function addMasteredId(id: number): number[] {
     return ids;
 }
 
+export function getStorageSchemaVersion(): number {
+    const raw = Number(safeGetItem(STORAGE_SCHEMA_VERSION_KEY));
+    return Number.isInteger(raw) && raw > 0 ? raw : 1;
+}
+
+function mergeBatchRecords(
+    a: CompletedBatchRecord | undefined,
+    b: CompletedBatchRecord | undefined
+): CompletedBatchRecord | undefined {
+    if (!a) return b;
+    if (!b) return a;
+    const bestPct = Math.max(a.bestPct, b.bestPct);
+    const tsA = Date.parse(a.lastPlayedAt) || 0;
+    const tsB = Date.parse(b.lastPlayedAt) || 0;
+    const lastPlayedAt = tsB >= tsA ? b.lastPlayedAt : a.lastPlayedAt;
+    const total = tsB >= tsA ? (b.total || a.total) : (a.total || b.total);
+    return { bestPct, lastPlayedAt, total };
+}
+
+export function getCompletedBatchRecord(
+    batches: Record<string, CompletedBatchRecord>,
+    batchKeyOrStableId: string,
+    legacyBatchKey?: string
+): CompletedBatchRecord | undefined {
+    if (!batches || !batchKeyOrStableId) return undefined;
+    let merged: CompletedBatchRecord | undefined;
+    for (const key of getBatchLookupKeys(batchKeyOrStableId, legacyBatchKey)) {
+        const rec = batches[key];
+        if (rec) merged = mergeBatchRecords(merged, rec);
+    }
+    return merged;
+}
+
+export interface BatchIdMigrationResult {
+    migratedCount: number;
+    mergedCount: number;
+    unmappedLegacyKeys: string[];
+    backupKey: string;
+}
+
+export function migrateCompletedBatchesToStableIds(
+    explicitUserId?: string | null
+): BatchIdMigrationResult {
+    const batchesKey = resolveScopedKey(LEGACY_KEYS.COMPLETED_BATCHES, "completed_batches", explicitUserId);
+    const backupKey = resolveScopedKey(
+        "mimi_batch_migration_backup",
+        "batch_migration_backup",
+        explicitUserId
+    );
+    const original = getCompletedBatches(explicitUserId);
+    const originalEntries = Object.entries(original);
+
+    const next: Record<string, CompletedBatchRecord> = {};
+    let migratedCount = 0;
+    let mergedCount = 0;
+    const unmappedLegacyKeys: string[] = [];
+
+    for (const [rawKey, rec] of originalEntries) {
+        if (!rec || typeof rec.bestPct !== "number") continue;
+        const canonical = canonicalizeBatchKey(rawKey);
+        if (rawKey.includes("::") && canonical === rawKey) {
+            unmappedLegacyKeys.push(rawKey);
+        }
+        if (canonical !== rawKey) {
+            migratedCount += 1;
+        }
+        if (next[canonical]) {
+            mergedCount += 1;
+            next[canonical] = mergeBatchRecords(next[canonical], rec)!;
+        } else {
+            next[canonical] = { ...rec };
+        }
+    }
+
+    if (migratedCount > 0) {
+        if (!safeGetItem(backupKey)) {
+            writeJson(backupKey, {
+                version: STORAGE_SCHEMA_VERSION,
+                backedUpAt: new Date().toISOString(),
+                data: original
+            });
+        }
+        const ok = writeJson(batchesKey, next);
+        if (!ok) {
+            rollbackCompletedBatchesMigration(explicitUserId);
+            throw new Error("Không thể ghi dữ liệu sau chuyển đổi mã chặng; đã khôi phục bản sao lưu.");
+        }
+        safeSetItem(STORAGE_SCHEMA_VERSION_KEY, String(STORAGE_SCHEMA_VERSION));
+    }
+
+    return {
+        migratedCount,
+        mergedCount,
+        unmappedLegacyKeys,
+        backupKey
+    };
+}
+
+export function rollbackCompletedBatchesMigration(explicitUserId?: string | null): boolean {
+    const batchesKey = resolveScopedKey(LEGACY_KEYS.COMPLETED_BATCHES, "completed_batches", explicitUserId);
+    const backupKey = resolveScopedKey(
+        "mimi_batch_migration_backup",
+        "batch_migration_backup",
+        explicitUserId
+    );
+    const snapshot = readJson<{ data?: Record<string, CompletedBatchRecord> } | null>(backupKey, null);
+    if (!snapshot || !snapshot.data || typeof snapshot.data !== "object") {
+        return false;
+    }
+    return writeJson(batchesKey, snapshot.data);
+}
+
 export function getCompletedBatches(explicitUserId?: string | null): Record<string, CompletedBatchRecord> {
     const key = resolveScopedKey(LEGACY_KEYS.COMPLETED_BATCHES, "completed_batches", explicitUserId);
     const data = readJson<unknown>(key, {});
@@ -444,14 +559,15 @@ export function recordBatchCompletion(
     total: number
 ): Record<string, CompletedBatchRecord> {
     if (!batchKey || !total || total <= 0) return getCompletedBatches();
+    const canonicalKey = canonicalizeBatchKey(batchKey);
     const key = resolveScopedKey(LEGACY_KEYS.COMPLETED_BATCHES, "completed_batches");
     const batches = getCompletedBatches();
     const pct = Math.round((correct / total) * 100);
-    const prev = batches[batchKey];
+    const prev = getCompletedBatchRecord(batches, canonicalKey, batchKey);
     const bestPct = prev && typeof prev.bestPct === "number" ? Math.max(prev.bestPct, pct) : pct;
     const nowIso = new Date().toISOString();
 
-    batches[batchKey] = {
+    batches[canonicalKey] = {
         bestPct,
         lastPlayedAt: nowIso,
         total
@@ -459,7 +575,7 @@ export function recordBatchCompletion(
     writeJson(key, batches);
 
     emitMutation("batch_completed", {
-        batchKey,
+        batchKey: canonicalKey,
         bestPct,
         total,
         lastPlayedAt: nowIso
@@ -1177,7 +1293,8 @@ export function applyServerSyncDelta(userId: string, delta: ServerSyncDelta): vo
             const batches = getCompletedBatches(userId);
             for (const row of delta.completedBatches) {
                 if (!row.batch_key) continue;
-                const prev = batches[row.batch_key];
+                const canonicalKey = canonicalizeBatchKey(row.batch_key);
+                const prev = getCompletedBatchRecord(batches, canonicalKey, row.batch_key);
                 const bestPct = prev
                     ? Math.max(prev.bestPct, Math.round(row.best_pct))
                     : Math.round(row.best_pct);
@@ -1185,7 +1302,7 @@ export function applyServerSyncDelta(userId: string, delta: ServerSyncDelta): vo
                     prev && Date.parse(prev.lastPlayedAt) > Date.parse(row.last_played_at)
                         ? prev.lastPlayedAt
                         : new Date(row.last_played_at).toISOString();
-                batches[row.batch_key] = {
+                batches[canonicalKey] = {
                     bestPct,
                     total: row.total || prev?.total || 0,
                     lastPlayedAt

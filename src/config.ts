@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { normalizeBasePath } from "./base-path";
 
 export const SUPABASE_URL = String(import.meta.env?.VITE_SUPABASE_URL || "").trim();
 export const SUPABASE_PUBLISHABLE_KEY = String(
@@ -52,8 +53,7 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export function getBasePath(): string {
-    const raw = import.meta.env?.BASE_URL || "/";
-    return raw.endsWith("/") ? raw : `${raw}/`;
+    return normalizeBasePath(import.meta.env?.BASE_URL || "/");
 }
 
 export function assetUrl(relativePath: string): string {
