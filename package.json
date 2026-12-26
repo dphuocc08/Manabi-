@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node tests/verify-phase1.mts && node tests/verify-phase2.mts",
+    "test": "node tests/verify-phase1.mts && node tests/verify-phase2.mts && node tests/verify-phase3-5.mts",
+    "test:phase3-5": "node tests/verify-phase3-5.mts",
     "test:offline": "node tests/verify-offline-e2e.mts",
     "test:phase2:browser": "node tests/verify-phase2-browser.mts"
   },

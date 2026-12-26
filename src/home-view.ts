@@ -288,7 +288,11 @@ function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
     const lastCompleted = Storage.getLastCompletedBatch();
 
     const newerBatch = lastCompleted && ordered.some(entry => {
-        const result = completedBatches[entry.batch.batchKey];
+        const result = Storage.getCompletedBatchRecord(
+            completedBatches,
+            entry.batch.batchKey,
+            entry.batch.legacyBatchKey
+        );
         return result && Date.parse(result.lastPlayedAt) > Date.parse(lastCompleted.completedAt);
     });
     if (lastCompleted && !newerBatch) {
@@ -311,7 +315,14 @@ function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
                         prevLabel: `${existsInLevel.unit.code} · ${formatShortPart(existsInLevel.batch.part)}`
                     };
                 }
-                const firstIncomplete = ordered.find((e) => !completedBatches[e.batch.batchKey]);
+                const firstIncomplete = ordered.find(
+                    (e) =>
+                        !Storage.getCompletedBatchRecord(
+                            completedBatches,
+                            e.batch.batchKey,
+                            e.batch.legacyBatchKey
+                        )
+                );
                 if (firstIncomplete) {
                     return {
                         kind: "next_incomplete",
@@ -331,7 +342,11 @@ function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
     let latestCompletedEntry: OrderedBatchEntry | null = null;
     let latestTimestamp = -1;
     for (const entry of ordered) {
-        const rec = completedBatches[entry.batch.batchKey];
+        const rec = Storage.getCompletedBatchRecord(
+            completedBatches,
+            entry.batch.batchKey,
+            entry.batch.legacyBatchKey
+        );
         if (rec) {
             const ts = rec.lastPlayedAt ? Date.parse(rec.lastPlayedAt) : 0;
             const safeTs = Number.isNaN(ts) ? 0 : ts;
@@ -549,7 +564,9 @@ export function renderGlobalStats(): void {
     for (const u of levelUnits) {
         for (const b of u.batches || []) {
             totalBatches += 1;
-            if (completedBatches[b.batchKey]) doneBatches += 1;
+            if (Storage.getCompletedBatchRecord(completedBatches, b.batchKey, b.legacyBatchKey)) {
+                doneBatches += 1;
+            }
         }
     }
 
@@ -759,7 +776,11 @@ export function renderUnitsList(): void {
 
             const batchesHtml = unit.batches
                 .map((batch) => {
-                    const record = completedBatches[batch.batchKey];
+                    const record = Storage.getCompletedBatchRecord(
+                        completedBatches,
+                        batch.batchKey,
+                        batch.legacyBatchKey
+                    );
                     const isActiveBatch = Boolean(
                         activeSession &&
                             activeSession.unitId === unit.id &&

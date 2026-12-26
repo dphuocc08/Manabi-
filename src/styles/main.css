@@ -4526,6 +4526,18 @@ html.dark .lib-sync-pill.is-syncing {
     border-color: rgba(251, 191, 36, 0.45);
 }
 
+.lib-sync-pill.is-offline {
+    border-color: var(--lib-line);
+    background-color: var(--lib-paper-soft);
+    color: var(--lib-soft);
+}
+
+html.dark .lib-sync-pill.is-offline {
+    color: #d6d3c9;
+    border-color: rgba(214, 211, 201, 0.3);
+}
+
+.lib-sync-pill.is-reauth,
 .lib-sync-pill.is-error {
     border-color: var(--lib-rust-bg);
     background-color: var(--lib-rust-bg);

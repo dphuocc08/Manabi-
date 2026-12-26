@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { resolveBasePath } from "./src/base-path";
 
 function copyDirRecursive(src: string, dest: string) {
     if (!fs.existsSync(src)) return;
@@ -21,6 +22,7 @@ function buildServiceWorkerSource(cacheName: string, appShellAssets: string[]): 
     const coreAssetsJson = JSON.stringify(appShellAssets, null, 4);
     return `const CACHE_PREFIX = "mimi-jlpt-";
 const CACHE_NAME = ${JSON.stringify(cacheName)};
+const DATA_CACHE_NAME = "mimi-jlpt-data-v1";
 
 const CORE_ASSETS = ${coreAssetsJson};
 
@@ -48,11 +50,12 @@ function isAuthOrSensitiveRequest(req, url) {
     return false;
 }
 
-async function cacheAllVocabData(cache) {
+async function cacheAllVocabData(cache, dataCache) {
     try {
         const res = await fetch("./data/manifest.json");
         if (!res.ok) return;
         await putCleanResponse(cache, "./data/manifest.json", res.clone());
+        await putCleanResponse(dataCache, "./data/manifest.json", res.clone());
         const levels = await res.json();
         if (!Array.isArray(levels)) return;
 
@@ -74,7 +77,8 @@ async function cacheAllVocabData(cache) {
                 slice.map(async (url) => {
                     const r = await fetch(url);
                     if (r.ok) {
-                        await putCleanResponse(cache, url, r);
+                        await putCleanResponse(cache, url, r.clone());
+                        await putCleanResponse(dataCache, url, r);
                     }
                 })
             );
@@ -102,18 +106,24 @@ async function putCleanResponse(cache, key, res) {
 self.addEventListener("install", (event) => {
     event.waitUntil(
         (async () => {
-            const cache = await caches.open(CACHE_NAME);
+            const [cache, dataCache] = await Promise.all([
+                caches.open(CACHE_NAME),
+                caches.open(DATA_CACHE_NAME)
+            ]);
             await Promise.allSettled(
                 CORE_ASSETS.map(async (url) => {
                     try {
                         const res = await fetch(url);
                         if (res.ok) {
-                            await putCleanResponse(cache, url, res);
+                            await putCleanResponse(cache, url, res.clone());
+                            if (url.startsWith("./data/")) {
+                                await putCleanResponse(dataCache, url, res);
+                            }
                         }
                     } catch (_err) {}
                 })
             );
-            await cacheAllVocabData(cache);
+            await cacheAllVocabData(cache, dataCache);
             await self.skipWaiting();
         })()
     );
@@ -125,7 +135,7 @@ self.addEventListener("activate", (event) => {
             const keys = await caches.keys();
             await Promise.all(
                 keys
-                    .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
+                    .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME && k !== DATA_CACHE_NAME)
                     .map((k) => caches.delete(k))
             );
             await self.clients.claim();
@@ -183,16 +193,23 @@ self.addEventListener("fetch", (event) => {
     // Stale-while-revalidate for hashed JS/CSS bundles, public JSON learning data, icons, images, and fonts
     event.respondWith(
         (async () => {
+            const isStudyData = isSameOrigin && url.pathname.includes("/data/") && url.pathname.endsWith(".json");
             const cache = await caches.open(CACHE_NAME);
+            const dataCache = isStudyData ? await caches.open(DATA_CACHE_NAME) : null;
             const matchOpts = isSameOrigin ? { ignoreSearch: true, ignoreVary: true } : undefined;
             const cached =
                 (await cache.match(req, matchOpts)) ||
-                (isSameOrigin ? await cache.match(url.origin + url.pathname, matchOpts) : undefined);
+                (isSameOrigin ? await cache.match(url.origin + url.pathname, matchOpts) : undefined) ||
+                (dataCache ? await dataCache.match(req, matchOpts) : undefined) ||
+                (dataCache && isSameOrigin ? await dataCache.match(url.origin + url.pathname, matchOpts) : undefined);
 
             const networkPromise = fetch(req)
                 .then(async (res) => {
                     if (res && (res.ok || res.type === "opaque")) {
                         await putCleanResponse(cache, req, res.clone());
+                        if (dataCache) {
+                            await putCleanResponse(dataCache, req, res.clone());
+                        }
                     }
                     return res;
                 })
@@ -270,10 +287,13 @@ function mimiPwaAndStaticPlugin(): Plugin {
 }
 
 export default defineConfig(({ command, mode, isPreview }) => {
-    const envBase = process.env.VITE_BASE_PATH;
-    const isProdOrPreview = command === "build" || Boolean(isPreview) || mode === "production";
-    const defaultBase = isProdOrPreview ? "/Vocabulary-mimikra-oberuN3/" : "/";
-    const base = envBase ? envBase : defaultBase;
+    const base = resolveBasePath({
+        envBase: process.env.VITE_BASE_PATH,
+        githubRepository: process.env.GITHUB_REPOSITORY,
+        command,
+        mode,
+        isPreview
+    });
 
     return {
         base,

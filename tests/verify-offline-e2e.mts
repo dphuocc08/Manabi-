@@ -13,10 +13,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { preview } from "vite";
+import { getProductionBasePath } from "../src/base-path.ts";
 
 const root = process.cwd();
 const PORT = 4179;
-const APP_URL = `http://127.0.0.1:${PORT}/Vocabulary-mimikra-oberuN3/`;
+const BASE_PATH = getProductionBasePath();
+const APP_URL = `http://127.0.0.1:${PORT}${BASE_PATH}`;
 
 function findBrowserBinary(): string {
     const candidates = [
@@ -189,7 +191,7 @@ try {
 
     const upgradeState = await cdp.eval<{
         mimiGlobals: string[];
-        streakText: string;
+        bestStreakText: string;
         savedCountText: string;
         mistakeText: string;
         continueText: string;
@@ -203,7 +205,7 @@ try {
             document.getElementById("saved-vocab-dialog")?.close?.();
             return {
                 mimiGlobals,
-                streakText: document.getElementById("header-streak-count")?.textContent?.trim() || "",
+                bestStreakText: document.getElementById("streak-best")?.textContent?.trim() || "",
                 savedCountText: document.getElementById("saved-vocab-count")?.textContent?.trim() || "",
                 mistakeText: document.getElementById("mistake-banner-count")?.textContent?.trim() || "",
                 continueText: document.getElementById("continue-learning-card")?.textContent?.replace(/\\s+/g, " ").trim() || "",
@@ -213,12 +215,12 @@ try {
     );
 
     assert.deepEqual(upgradeState.mimiGlobals, []);
-    assert.equal(upgradeState.streakText, "2 ngày");
+    assert.equal(upgradeState.bestStreakText, "2 ngày");
     assert.match(upgradeState.savedCountText, /1/);
     assert.match(upgradeState.savedDialogWord, /男性/);
     assert.equal(upgradeState.mistakeText, "1 từ (N3)");
     assert.match(upgradeState.continueText, /3\/5/);
-    console.log("  ✓ Nâng cấp trên cùng địa chỉ: giữ nguyên 1 từ đã lưu (男性), streak 2 ngày, 1 từ sai và quiz đang làm (câu 3/5)");
+    console.log("  ✓ Nâng cấp trên cùng địa chỉ: giữ nguyên 1 từ đã lưu (男性), kỷ lục chuỗi 2 ngày, 1 từ sai và quiz đang làm (câu 3/5)");
 
     // 3. Đợi Service Worker active và cache xong toàn bộ học liệu N5/N4/N3
     const cacheInfo = await waitFor(

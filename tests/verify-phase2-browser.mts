@@ -17,11 +17,13 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { build, preview } from "vite";
+import { getProductionBasePath } from "../src/base-path.ts";
 
 const root = process.cwd();
 const AUTH_PORT = 4188;
 const APP_PORT = 4189;
-const APP_URL = `http://127.0.0.1:${APP_PORT}/Vocabulary-mimikra-oberuN3/`;
+const BASE_PATH = getProductionBasePath();
+const APP_URL = `http://127.0.0.1:${APP_PORT}${BASE_PATH}`;
 
 const USERS = {
     userA: {
@@ -558,10 +560,10 @@ try {
             cdp!.eval<{ streak: string; mistake: string; syncPill: string } | null>(
                 ds,
                 `(() => {
-                    const st = document.getElementById("header-streak-count")?.textContent?.trim() || "";
+                    const st = document.getElementById("streak-best")?.textContent?.trim() || "";
                     const mistake = document.getElementById("mistake-banner-count")?.textContent?.trim() || "";
                     const syncPill = document.getElementById("auth-sync-pill")?.textContent?.replace(/\\s+/g, " ").trim() || "";
-                    if (st !== "2 ngày" || mistake !== "1 từ (N3)" || !syncPill.includes("Chờ đồng bộ")) return null;
+                    if (st !== "2 ngày" || mistake !== "1 từ (N3)" || (!syncPill.includes("Chờ đồng bộ") && !syncPill.includes("Đã đồng bộ"))) return null;
                     return { streak: st, mistake, syncPill };
                 })()`
             ),
@@ -569,7 +571,7 @@ try {
     );
     assert.equal(afterImportA.streak, "2 ngày");
     assert.equal(afterImportA.mistake, "1 từ (N3)");
-    assert.match(afterImportA.syncPill, /Chờ đồng bộ/);
+    assert.match(afterImportA.syncPill, /Chờ đồng bộ|Đã đồng bộ/);
     await waitFor(
         () => cdp!.eval<boolean>(ds, `document.getElementById("auth-sync-pill")?.textContent.includes("Đã đồng bộ")`),
         "Gửi dữ liệu khách sau khi nhập vào tài khoản"

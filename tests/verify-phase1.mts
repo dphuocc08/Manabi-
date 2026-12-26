@@ -11,6 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
+import { getProductionBasePath } from "../src/base-path.ts";
+import { createDataFetch } from "./data-fetch.mts";
 
 const root = process.cwd();
 let passed = 0;
@@ -36,12 +38,6 @@ g.window = g;
 g.addEventListener = target.addEventListener.bind(target);
 g.removeEventListener = target.removeEventListener.bind(target);
 g.dispatchEvent = target.dispatchEvent.bind(target);
-g.fetch = async (url: string) => {
-    const rel = String(url).replace(/^\//, "");
-    const file = path.join(root, rel);
-    if (!fs.existsSync(file)) return new Response("not found", { status: 404 });
-    return new Response(fs.readFileSync(file), { status: 200, headers: { "content-type": "application/json" } });
-};
 
 const fixture = JSON.parse(
     fs.readFileSync(path.join(root, "tests/fixtures/phase0-legacy-storage.json"), "utf8")
@@ -53,6 +49,7 @@ const before = JSON.stringify(fixture);
 console.log("1) Dữ liệu bản cũ sau nâng cấp");
 const server = await createServer({ root, logLevel: "error", server: { middlewareMode: true }, appType: "custom" });
 try {
+    g.fetch = createDataFetch(server.config);
     const Storage = await server.ssrLoadModule("/src/storage.ts");
     const State = await server.ssrLoadModule("/src/state.ts");
     const Quiz = await server.ssrLoadModule("/src/quiz-controller.ts");
@@ -109,7 +106,8 @@ const sw = fs.readFileSync(swPath, "utf8");
 const fnSrc = sw.slice(sw.indexOf("function isAuthOrSensitiveRequest"), sw.indexOf("async function cacheAllVocabData"));
 const isSensitive = new Function(`${fnSrc}; return isAuthOrSensitiveRequest;`)() as (r: Request, u: URL) => boolean;
 const check = (url: string, init?: RequestInit) => isSensitive(new Request(url, init), new URL(url));
-const base = "https://dphuocc08.github.io/Vocabulary-mimikra-oberuN3/";
+const expectedBase = getProductionBasePath();
+const base = `https://dphuocc08.github.io${expectedBase}`;
 
 assert.equal(check(base + "data/n3/unit01.json"), false);
 assert.equal(check(base + "assets/index.js"), false);
@@ -138,9 +136,10 @@ ok("Tải trước dữ liệu theo data/manifest.json");
 console.log("3) Bản build production");
 const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
 assert.ok(!/cdn\.tailwindcss\.com|onclick=|MimiApp/.test(html));
-assert.match(html, /src="\/Vocabulary-mimikra-oberuN3\/assets\/index-[\w-]+\.js"/);
-assert.match(html, /href="\/Vocabulary-mimikra-oberuN3\/assets\/index-[\w-]+\.css"/);
-ok("index.html dùng base /Vocabulary-mimikra-oberuN3/, không CDN, không onclick");
+const escapedBase = expectedBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+assert.match(html, new RegExp(`src="${escapedBase}assets/index-[\\w-]+\\.js"`));
+assert.match(html, new RegExp(`href="${escapedBase}assets/index-[\\w-]+\\.css"`));
+ok(`index.html dùng base ${expectedBase}, không CDN, không onclick`);
 for (const a of assets.filter((f) => f.endsWith(".js"))) {
     const js = fs.readFileSync(path.join(root, "dist/assets", a), "utf8");
     assert.ok(!/window\.Mimi|MimiApp/.test(js), `${a} còn biến Mimi toàn cục`);

@@ -127,10 +127,27 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
     const shortName = user.displayName.trim().split(/\s+/).pop() || user.email;
 
     let syncBadgeHtml = "";
-    if (snap.syncStatus.kind === "pending" && snap.syncStatus.pendingCount > 0) {
+    if (snap.syncStatus.kind === "offline") {
+        const pendingSuffix = snap.syncStatus.pendingCount > 0 ? ` (${snap.syncStatus.pendingCount})` : "";
+        syncBadgeHtml = `
+            <span id="auth-sync-pill" class="lib-sync-pill is-offline" title="${escapeHtml(snap.syncStatus.errorMessage || "Đang ngoại tuyến. Tiến độ đã lưu cục bộ.")}">
+                <span aria-hidden="true">⚡</span>
+                <span class="hidden md:inline">Đang offline${pendingSuffix}</span>
+                <span class="md:hidden">Offline${snap.syncStatus.pendingCount > 0 ? ` · ${snap.syncStatus.pendingCount}` : ""}</span>
+            </span>
+        `;
+    } else if (snap.syncStatus.kind === "reauth") {
+        syncBadgeHtml = `
+            <button type="button" id="auth-sync-pill" class="lib-sync-pill is-reauth" title="${escapeHtml(snap.syncStatus.errorMessage || "Phiên đăng nhập đã hết hạn")}">
+                <span aria-hidden="true">🔒</span>
+                <span class="hidden md:inline">Đăng nhập lại</span>
+                <span class="md:hidden">Hết phiên</span>
+            </button>
+        `;
+    } else if (snap.syncStatus.kind === "pending" && snap.syncStatus.pendingCount > 0) {
         syncBadgeHtml = `
             <span id="auth-sync-pill" class="lib-sync-pill is-pending" title="Thay đổi của tài khoản này đã lưu cục bộ và xếp hàng chờ đồng bộ">
-                <span>⏳</span>
+                <span aria-hidden="true">⏳</span>
                 <span class="hidden md:inline">Chờ đồng bộ (${snap.syncStatus.pendingCount})</span>
                 <span class="md:hidden">${snap.syncStatus.pendingCount}</span>
             </span>
@@ -226,7 +243,13 @@ function syncAccountDialog(snap: AuthSnapshot): void {
     }
     if (statusEl) {
         const status = snap.syncStatus;
-        if (status.kind === "error") {
+        if (status.kind === "offline") {
+            const extra = status.pendingCount > 0 ? ` (${status.pendingCount} thao tác chờ gửi)` : "";
+            statusEl.textContent = `Đang offline${extra}. Bạn vẫn học bình thường, dữ liệu sẽ tự đồng bộ khi có mạng.`;
+        } else if (status.kind === "reauth") {
+            statusEl.textContent =
+                status.errorMessage || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để đồng bộ.";
+        } else if (status.kind === "error") {
             statusEl.textContent = status.errorMessage || "Đồng bộ chưa thành công.";
         } else if (status.kind === "syncing") {
             statusEl.textContent = "Đang đồng bộ tiến độ…";
@@ -309,7 +332,11 @@ export function setupAuthUi(): void {
     headerSlot?.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;
         if (target.closest("#auth-sync-pill.is-error")) {
-            void syncNow();
+            void syncNow(true);
+            return;
+        }
+        if (target.closest("#auth-sync-pill.is-reauth")) {
+            openAuthModal("login");
             return;
         }
         if (target.closest("#header-register-btn")) {

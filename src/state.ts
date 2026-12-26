@@ -1,4 +1,5 @@
 import { assetUrl } from "./config";
+import { canonicalizeBatchKey, resolveStableBatchId } from "./content-ids";
 import * as Storage from "./storage";
 import type {
     AnswerHistoryEntry,
@@ -261,15 +262,18 @@ export function initData(): void {
             state.vocabById.set(enriched.id, enriched);
 
             const partName = enriched.part || "Tổng hợp";
-            if (!batchesMap.has(partName)) {
-                batchesMap.set(partName, {
+            const legacyKey = `${unit.id}::${partName}`;
+            const stableBatchKey = resolveStableBatchId(unit.id, partName, enriched.batchId);
+            if (!batchesMap.has(stableBatchKey)) {
+                batchesMap.set(stableBatchKey, {
                     part: partName,
                     partTitle: enriched.partTitle || "",
-                    batchKey: `${unit.id}::${partName}`,
+                    batchKey: stableBatchKey,
+                    legacyBatchKey: legacyKey,
                     items: []
                 });
             }
-            batchesMap.get(partName)!.items.push(enriched);
+            batchesMap.get(stableBatchKey)!.items.push(enriched);
             return enriched;
         });
 
@@ -318,10 +322,19 @@ export function getCurrentLevelVocab(): VocabItem[] {
     return state.allVocab.filter((v) => (v.level || "n3") === state.currentLevel);
 }
 
-export function findUnitAndBatch(unitId: string, partName: string): OrderedBatchEntry | null {
+export function findUnitAndBatch(unitId: string, partOrBatchKey: string): OrderedBatchEntry | null {
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit) return null;
-    const batch = (unit.batches || []).find((b) => b.part === partName);
+    const canonicalLookup = canonicalizeBatchKey(partOrBatchKey);
+    const legacyFromPart = canonicalizeBatchKey(`${unitId}::${partOrBatchKey}`);
+    const batch = (unit.batches || []).find(
+        (b) =>
+            b.part === partOrBatchKey ||
+            b.batchKey === partOrBatchKey ||
+            b.batchKey === canonicalLookup ||
+            b.batchKey === legacyFromPart ||
+            b.legacyBatchKey === partOrBatchKey
+    );
     if (!batch || !Array.isArray(batch.items) || batch.items.length === 0) return null;
     const levelId = unit.level || state.currentLevel;
     const levelMeta = getLevelMetaById(levelId) || {

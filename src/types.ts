@@ -12,6 +12,7 @@ export type ScreenId =
 
 export interface RawVocabItem {
     id: number;
+    batchId?: string;
     part?: string;
     partTitle?: string;
     word: string;
@@ -35,6 +36,7 @@ export interface VocabBatch {
     part: string;
     partTitle: string;
     batchKey: string;
+    legacyBatchKey?: string;
     items: VocabItem[];
 }
 
@@ -265,13 +267,21 @@ export interface OutboxEvent {
     createdAt: string;
 }
 
-export type SyncStateKind = "guest" | "synced" | "pending" | "syncing" | "error";
+export type SyncStateKind =
+    | "guest"
+    | "synced"
+    | "pending"
+    | "syncing"
+    | "offline"
+    | "reauth"
+    | "error";
 
 export interface SyncStatusSnapshot {
     kind: SyncStateKind;
     pendingCount: number;
     lastSyncedAt: string | null;
     errorMessage?: string;
+    errorCategory?: "offline" | "auth" | "validation" | "config" | "network";
 }
 
 export interface AuthUserProfile {

@@ -3,8 +3,9 @@ import type { MutationNotification } from "../storage";
 import type { OutboxEvent } from "../types";
 
 const DB_NAME = "mimi_sync_db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const OUTBOX_STORE = "outbox";
+const META_STORE = "sync_meta";
 
 type OutboxChangeListener = (userId: string, pendingCount: number) => void;
 
@@ -62,11 +63,29 @@ function openOutboxDb(): Promise<IDBDatabase> {
                 store.createIndex("by_user", "userId", { unique: false });
                 store.createIndex("by_event_id", "eventId", { unique: true });
             }
+            if (!db.objectStoreNames.contains(META_STORE)) {
+                db.createObjectStore(META_STORE, { keyPath: "key" });
+            }
         };
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = () => {
+            const db = req.result;
+            db.onversionchange = () => {
+                try {
+                    db.close();
+                } catch {
+                    // Ignore close error
+                }
+                dbPromise = null;
+            };
+            resolve(db);
+        };
         req.onerror = () => {
             dbPromise = null;
             reject(req.error || new Error("Không thể mở IndexedDB outbox"));
+        };
+        req.onblocked = () => {
+            dbPromise = null;
+            reject(new Error("IndexedDB outbox đang bị khóa bởi tab khác"));
         };
     });
     return dbPromise;
@@ -120,6 +139,7 @@ export async function enqueueOutboxEvent(
             };
             tx.oncomplete = () => resolve({ ...event, seq: seqNum });
             tx.onerror = () => reject(tx.error || new Error("Không thể ghi vào outbox"));
+            tx.onabort = () => reject(tx.error || new Error("Giao dịch ghi outbox bị hủy"));
         });
         await notifyListeners(userId);
         return stored;
@@ -211,6 +231,7 @@ export async function ackUserOutboxEvents(
             };
             tx.oncomplete = () => resolve(deletedCount);
             tx.onerror = () => reject(tx.error || new Error("Không thể xóa mục đã đồng bộ"));
+            tx.onabort = () => reject(tx.error || new Error("Giao dịch xác nhận outbox bị hủy"));
         });
     }
     if (fromMemory) {
