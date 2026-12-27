@@ -573,12 +573,41 @@ try {
     assert.equal(afterImportA.mistake, "1 từ (N3)");
     assert.match(afterImportA.syncPill, /Chờ đồng bộ|Đã đồng bộ/);
     await waitFor(
-        () => cdp!.eval<boolean>(ds, `document.getElementById("auth-sync-pill")?.textContent.includes("Đã đồng bộ")`),
+        async () => {
+            // Trạng thái của phiên trước có thể còn hiển thị khi IndexedDB đang ghi dữ liệu vừa nhập.
+            if (!syncedEvents.includes("vocab_saved") || !syncedEvents.includes("batch_completed")) return false;
+            if (syncedEvents.filter(type => type === "study_activity").length < 2) return false;
+            return cdp!.eval<boolean>(ds, `document.getElementById("auth-sync-pill")?.textContent.includes("Đã đồng bộ")`);
+        },
         "Gửi dữ liệu khách sau khi nhập vào tài khoản"
     );
     assert.ok(syncedEvents.includes("vocab_saved") && syncedEvents.includes("batch_completed"));
     assert.equal(syncedEvents.filter(type => type === "study_activity").length, 2);
     console.log(`  ✓ Tài khoản A gộp dữ liệu Khách thành công (streak ${afterImportA.streak}, sổ tay ${afterImportA.mistake}, ${afterImportA.syncPill})`);
+
+    // Kiểm tra cùng một tab Tiến độ khi đổi tài khoản trên máy dùng chung.
+    async function readProgress() {
+        return cdp!.eval(ds, `(() => {
+            document.getElementById("nav-btn-progress").click();
+            const screen = document.getElementById("progress-screen");
+            if (screen.classList.contains("hidden")) throw new Error("Không mở được Tiến độ");
+            const weekly = screen.querySelectorAll(".progress-bars button").length;
+            screen.querySelector('[data-days="30"]').click();
+            const monthly = screen.querySelectorAll(".progress-bars button").length;
+            screen.querySelector('[data-days="7"]').click();
+            return {
+                weekly,
+                monthly,
+                best: document.getElementById("progress-best").textContent,
+                mistakes: document.getElementById("progress-wrong-count").textContent,
+                saved: document.getElementById("progress-saved-count").textContent
+            };
+        })()`);
+    }
+    assert.deepEqual(await readProgress(), {
+        weekly: 7, monthly: 30, best: "2 ngày", mistakes: "1 từ", saved: "1 từ"
+    });
+    await cdp.eval(ds, `document.getElementById("nav-btn-home").click()`);
 
     // A mở màn hình Quiz đang học rồi bấm Đăng xuất ngay từ header -> phải đóng màn hình Quiz về trang chủ Khách ngay lập tức!
     await cdp.eval(
@@ -647,6 +676,9 @@ try {
     assert.equal(stateB.streak, "0 ngày");
     assert.equal(stateB.mistake, "0 từ (N3)");
     assert.equal(stateB.hasResumeBtn, false);
+    assert.deepEqual(await readProgress(), {
+        weekly: 7, monthly: 30, best: "0 ngày", mistakes: "0 từ", saved: "0 từ"
+    });
     console.log("  ✓ Tài khoản B đăng nhập trên cùng trình duyệt: không hỏi nhập lại dữ liệu Khách, chỉ thấy tiến độ trống của riêng B");
 
     // Mở lại trang (F5 / reload) xác nhận phiên B được giữ nguyên

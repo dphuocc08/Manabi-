@@ -28,6 +28,7 @@ let initialized = false;
 let studyCallbacks: {
     onLaunchQuiz: (items: VocabItem[], meta: SessionMeta) => void;
     onRefreshHomeStats: () => void;
+    onRefreshProgress: () => void;
 } | null = null;
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
@@ -52,7 +53,7 @@ function learnedIds(): Set<number> {
     return new Set([...Storage.getMasteredIds(), ...Storage.getWrongIds()]);
 }
 
-function dueItems(): VocabItem[] {
+export function dueItems(): VocabItem[] {
     const schedule = Storage.getReviewSchedule();
     const known = learnedIds();
     const now = Date.now();
@@ -69,7 +70,7 @@ function studiedPool(): VocabItem[] {
         .flatMap((unit) => unit.items);
 }
 
-function savedVocab(): VocabItem[] {
+export function savedVocab(): VocabItem[] {
     const ids = new Set(Storage.getSavedVocabIds());
     return getCurrentLevelVocab().filter((item) => ids.has(Number(item.id)));
 }
@@ -88,6 +89,7 @@ export function closeStudyDialogsOnAccountChange(): void {
 }
 
 export function renderStreak(): void {
+    studyCallbacks?.onRefreshProgress();
     const stats = Storage.getStreakStats();
 
     const headerPill = byId("header-streak-pill");
@@ -609,6 +611,7 @@ function refreshStreakClock(): void {
 export function setupStudyListeners(callbacks: {
     onLaunchQuiz: (items: VocabItem[], meta: SessionMeta) => void;
     onRefreshHomeStats: () => void;
+    onRefreshProgress: () => void;
 }): void {
     studyCallbacks = callbacks;
     if (initialized) return;
@@ -659,13 +662,15 @@ export function setupStudyListeners(callbacks: {
         });
     };
 
-    byId("saved-vocab-open")?.addEventListener("click", () => {
+    const openSavedVocab = () => {
         if (state.isLoadingLevel) return;
         const savedDialog = byId<HTMLDialogElement>("saved-vocab-dialog");
         if (!savedDialog) return;
         renderSavedVocab(savedVocab());
         savedDialog.showModal();
-    });
+    };
+    byId("saved-vocab-open")?.addEventListener("click", openSavedVocab);
+    byId("progress-saved")?.addEventListener("click", openSavedVocab);
 
     byId("saved-vocab-flashcard")?.addEventListener("click", openSavedFlashcards);
     byId("saved-flashcard-start")?.addEventListener("click", openSavedFlashcards);
@@ -720,7 +725,7 @@ export function setupStudyListeners(callbacks: {
         startDictation(items, `Từ đã lưu · ${state.currentLevel.toUpperCase()}`);
     });
 
-    byId("due-start")?.addEventListener("click", () => {
+    const startDueReview = () => {
         if (state.isLoadingLevel || !studyCallbacks) return;
         const items = dueItems();
         if (!items.length) {
@@ -734,7 +739,9 @@ export function setupStudyListeners(callbacks: {
             studyMode: state.studyMode,
             isDailyReview: true
         });
-    });
+    };
+    byId("due-start")?.addEventListener("click", startDueReview);
+    byId("progress-due")?.addEventListener("click", startDueReview);
 
     byId("due-flashcard")?.addEventListener("click", () => {
         if (state.isLoadingLevel) return;

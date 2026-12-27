@@ -3,6 +3,7 @@ export type StudyMode = "two_step" | "context_fill" | "listen_meaning";
 export type ThemeMode = "light" | "dark";
 export type ScreenId =
     | "selection-screen"
+    | "progress-screen"
     | "batch-preview-screen"
     | "flashcard-screen"
     | "quiz-screen"

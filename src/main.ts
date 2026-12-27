@@ -13,6 +13,7 @@ import * as GlobalSearch from "./global-search";
 import * as GrammarView from "./grammar-view";
 import * as HomeView from "./home-view";
 import * as MistakeBank from "./mistake-bank";
+import { setupProgressView, refreshProgress } from "./progress-view";
 import * as Quiz from "./quiz-controller";
 import { loadLevel, resetTransientQuizState, state } from "./state";
 import * as Storage from "./storage";
@@ -95,6 +96,7 @@ function setupReviewMenu(): void {
 
 function wireShellButtons(): void {
     setupReviewMenu();
+    setupProgressView();
     on('[data-app-action="home"]', () => {
         closeReviewMenu();
         Summary.backToMenu();
@@ -181,6 +183,7 @@ function wireModules(): void {
     Dictation.setupDictationListeners();
 
     Study.setupStudyListeners({
+        onRefreshProgress: refreshProgress,
         onLaunchQuiz: (items, meta) => Quiz.launchQuiz(items, meta),
         onRefreshHomeStats: () => {
             HomeView.renderGlobalStats();

@@ -100,6 +100,7 @@ export function initChatbotWidget(): void {
     header { justify-content: space-between; border-bottom: 1px solid var(--lib-line-soft); padding-left: 16px; }
     h2 { margin: 0; font-size: 17px; }
     .mascot-bubble {
+      display: var(--chat-hint-display, block);
       position: relative; padding: 6px 14px;
       border: 1px solid var(--lib-line); border-radius: 14px;
       background: var(--lib-paper-card); color: var(--lib-ink);

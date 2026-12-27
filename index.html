@@ -94,6 +94,9 @@
                     <button id="nav-btn-contents" type="button" data-jump-section="lib-contents" class="lib-nav-link lib-desktop-only">
                         Mục lục
                     </button>
+                    <button id="nav-btn-progress" type="button" class="lib-nav-link" aria-controls="progress-screen">
+                        Tiến độ
+                    </button>
                 </div>
 
                 <div class="lib-subnav-tools">
@@ -396,47 +399,106 @@
                         </section>
                     </aside>
                 </div>
-
-                <dialog id="saved-vocab-dialog" class="study-dialog" aria-labelledby="saved-vocab-heading">
-                    <h2 id="saved-vocab-heading">Từ vựng đã lưu</h2>
-                    <p id="saved-vocab-message" role="status"></p>
-                    <div class="study-choices">
-                        <button type="button" id="saved-vocab-start" class="lib-btn-primary">Ôn từ đã lưu</button>
-                        <button type="button" id="saved-flashcard-start" class="lib-btn-outline">🃏 Lật thẻ</button>
-                        <button type="button" id="saved-dictation-start" class="lib-btn-outline">Nghe và gõ chính tả</button>
-                        <form method="dialog"><button class="lib-btn-outline">Đóng</button></form>
-                    </div>
-                    <ul id="saved-vocab-list" class="saved-vocab-list"></ul>
-                </dialog>
-                <dialog id="dictation-dialog" class="study-dialog" aria-labelledby="dictation-title">
-                    <h2 id="dictation-title">Nghe và gõ chính tả</h2>
-                    <p id="dictation-source"></p>
-                    <section id="dictation-question" aria-label="Câu chính tả">
-                        <p id="dictation-progress" role="status"></p>
-                        <div class="study-choices">
-                            <button type="button" id="dictation-play" class="lib-btn-outline">▶ Nghe từ</button>
-                            <button type="button" id="dictation-slow" class="lib-btn-outline">Nghe chậm</button>
-                        </div>
-                        <p id="dictation-audio-status" role="status" hidden></p>
-                        <form id="dictation-answer-form">
-                            <label for="dictation-answer">Gõ cách đọc bằng hiragana hoặc katakana</label>
-                            <input id="dictation-answer" lang="ja" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false">
-                            <div class="study-choices">
-                                <button type="submit" id="dictation-check" class="lib-btn-primary">Kiểm tra</button>
-                                <button type="button" id="dictation-next" class="lib-btn-primary" hidden>Câu tiếp theo</button>
-                            </div>
-                        </form>
-                        <div id="dictation-feedback" role="status"></div>
-                    </section>
-                    <section id="dictation-results" hidden aria-labelledby="dictation-score">
-                        <h3 id="dictation-score" tabindex="-1"></h3>
-                        <ul id="dictation-misses" class="saved-vocab-list"></ul>
-                        <button type="button" id="dictation-retry" class="lib-btn-primary">Làm lại từ chưa đúng</button>
-                    </section>
-                    <form method="dialog" class="dictation-close"><button class="lib-btn-outline">Đóng</button></form>
-                </dialog>
             </div>
         </section>
+
+        <section id="progress-screen" class="hidden" aria-labelledby="progress-title">
+            <div class="progress-hero">
+                <img src="images/fuji-cover.jpg" alt="" decoding="async">
+                <h1 id="progress-title" tabindex="-1">Tiến độ học tập</h1>
+                <p>JLPT <span data-progress-level></span></p>
+                <button type="button" id="progress-continue">Học tiếp</button>
+            </div>
+            <dl class="progress-stats">
+                <div><dt>Chuỗi hiện tại</dt><dd id="progress-current"></dd></div>
+                <div><dt>Kỷ lục</dt><dd id="progress-best"></dd></div>
+                <div><dt>Từ đã thuộc</dt><dd id="progress-mastered"></dd></div>
+            </dl>
+            <div class="progress-overview">
+                <section class="progress-activity">
+                    <div class="progress-chart-head">
+                        <h2>Hoạt động học tập</h2>
+                        <div role="group" aria-label="Khoảng thời gian">
+                            <button type="button" data-days="7" aria-pressed="true">7 ngày</button>
+                            <button type="button" data-days="30" aria-pressed="false">30 ngày</button>
+                        </div>
+                    </div>
+                    <div id="progress-chart" role="group" aria-label="Số lượt học mỗi ngày"></div>
+                    <p id="progress-detail" aria-live="polite"></p>
+                </section>
+                <section class="progress-goal">
+                    <h2>Mục tiêu hôm nay</h2>
+                    <div class="progress-ring">
+                        <p><strong id="progress-today"></strong> lượt</p>
+                    </div>
+                    <button type="button" id="progress-change-goal" aria-expanded="false"
+                        aria-controls="progress-options">Đổi mục tiêu</button>
+                    <div id="progress-options" role="group" aria-label="Số lượt học mỗi ngày" hidden></div>
+                </section>
+            </div>
+            <section class="progress-review">
+                <h2>Ôn tập <span data-progress-level></span></h2>
+                <button type="button" id="progress-due">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="16" rx="2"/>
+                        <path d="M7 3v4M17 3v4M3 10h18"/>
+                    </svg>
+                    <span>Đến hạn</span><span id="progress-due-count"></span>
+                </button>
+                <button type="button" data-app-action="open-mistakes">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="m9 9 6 6m0-6-6 6"/>
+                    </svg>
+                    <span>Từ sai</span><span id="progress-wrong-count"></span>
+                </button>
+                <button type="button" id="progress-saved">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z"/>
+                    </svg>
+                    <span>Đã lưu</span><span id="progress-saved-count"></span>
+                </button>
+            </section>
+        </section>
+
+        <dialog id="saved-vocab-dialog" class="study-dialog" aria-labelledby="saved-vocab-heading">
+            <h2 id="saved-vocab-heading">Từ vựng đã lưu</h2>
+            <p id="saved-vocab-message" role="status"></p>
+            <div class="study-choices">
+                <button type="button" id="saved-vocab-start" class="lib-btn-primary">Ôn từ đã lưu</button>
+                <button type="button" id="saved-flashcard-start" class="lib-btn-outline">🃏 Lật thẻ</button>
+                <button type="button" id="saved-dictation-start" class="lib-btn-outline">Nghe và gõ chính tả</button>
+                <form method="dialog"><button class="lib-btn-outline">Đóng</button></form>
+            </div>
+            <ul id="saved-vocab-list" class="saved-vocab-list"></ul>
+        </dialog>
+        <dialog id="dictation-dialog" class="study-dialog" aria-labelledby="dictation-title">
+            <h2 id="dictation-title">Nghe và gõ chính tả</h2>
+            <p id="dictation-source"></p>
+            <section id="dictation-question" aria-label="Câu chính tả">
+                <p id="dictation-progress" role="status"></p>
+                <div class="study-choices">
+                    <button type="button" id="dictation-play" class="lib-btn-outline">▶ Nghe từ</button>
+                    <button type="button" id="dictation-slow" class="lib-btn-outline">Nghe chậm</button>
+                </div>
+                <p id="dictation-audio-status" role="status" hidden></p>
+                <form id="dictation-answer-form">
+                    <label for="dictation-answer">Gõ cách đọc bằng hiragana hoặc katakana</label>
+                    <input id="dictation-answer" lang="ja" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false">
+                    <div class="study-choices">
+                        <button type="submit" id="dictation-check" class="lib-btn-primary">Kiểm tra</button>
+                        <button type="button" id="dictation-next" class="lib-btn-primary" hidden>Câu tiếp theo</button>
+                    </div>
+                </form>
+                <div id="dictation-feedback" role="status"></div>
+            </section>
+            <section id="dictation-results" hidden aria-labelledby="dictation-score">
+                <h3 id="dictation-score" tabindex="-1"></h3>
+                <ul id="dictation-misses" class="saved-vocab-list"></ul>
+                <button type="button" id="dictation-retry" class="lib-btn-primary">Làm lại từ chưa đúng</button>
+            </section>
+            <form method="dialog" class="dictation-close"><button class="lib-btn-outline">Đóng</button></form>
+        </dialog>
 
         <!-- Screen 1b: Batch Word Preview -->
         <section id="batch-preview-screen" class="hidden animate-fade-in max-w-3xl mx-auto">

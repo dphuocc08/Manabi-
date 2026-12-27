@@ -391,6 +391,7 @@ export function getFirstBatchInLevel(levelId?: string): OrderedBatchEntry | null
 export function showScreen(screenId: ScreenId): void {
     const screens: ScreenId[] = [
         "selection-screen",
+        "progress-screen",
         "batch-preview-screen",
         "flashcard-screen",
         "quiz-screen",
@@ -416,6 +417,9 @@ export function showScreen(screenId: ScreenId): void {
     if (reviewMenuBtn) reviewMenuBtn.setAttribute("aria-expanded", "false");
 
     const homeNavBtn = document.getElementById("nav-btn-home");
+    const progressNavBtn = document.getElementById("nav-btn-progress");
+    progressNavBtn?.classList.toggle("is-active", screenId === "progress-screen");
+    progressNavBtn?.setAttribute("aria-pressed", String(screenId === "progress-screen"));
     const mistakesNavBtn = document.getElementById("nav-btn-mistakes");
     if (homeNavBtn) {
         homeNavBtn.classList.toggle("is-active", screenId === "selection-screen");

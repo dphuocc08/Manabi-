@@ -410,6 +410,21 @@ function getStudyModeShortLabel(mode: StudyMode): string {
     return "2 Bước";
 }
 
+export function continueLearning(): void {
+    if (state.isLoadingLevel || !homeCallbacks) return;
+    if (getValidActiveSessionForHome()) {
+        homeCallbacks.onResumeSavedSession();
+        return;
+    }
+    const next = getRecommendedNextBatchForCurrentLevel();
+    if (!next) return;
+    if (next.kind === "all_completed") {
+        homeCallbacks.onStartGlobalRandomQuiz(20);
+    } else {
+        homeCallbacks.onStartBatchQuiz(next.entry.unit.id, next.entry.batch.part);
+    }
+}
+
 export function renderContinueCard(): void {
     const container = document.getElementById("continue-learning-card");
     if (!container) return;

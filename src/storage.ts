@@ -950,6 +950,11 @@ export function recordStudyActivity(amount: number = 1): StreakStats {
 }
 
 export function getStreakStats(): StreakStats {
+    const { days, ...stats } = getStudyStats(7);
+    return { ...stats, last7Days: days };
+}
+
+export function getStudyStats(period: 7 | 30) {
     const log = getDailyLog();
     const dailyGoal = getDailyGoal();
     const studyDaysSet = new Set(getStudyDays());
@@ -982,14 +987,14 @@ export function getStreakStats(): StreakStats {
     const goalMetToday = todayCount >= dailyGoal;
 
     const weekdayLabels = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-    const last7Days: StreakDayCell[] = [];
-    for (let offset = 6; offset >= 0; offset -= 1) {
+    const days: StreakDayCell[] = [];
+    for (let offset = period - 1; offset >= 0; offset -= 1) {
         const d = new Date(todayNoon.getTime());
         d.setDate(d.getDate() - offset);
         const key = formatLocalDateKey(d);
         const dayInt = localDay(d);
         const count = log[key] || (studyDaysSet.has(dayInt) ? 1 : 0);
-        last7Days.push({
+        days.push({
             dateKey: key,
             dayLabel: weekdayLabels[d.getDay()],
             count,
@@ -1007,7 +1012,7 @@ export function getStreakStats(): StreakStats {
         studiedToday,
         goalMetToday,
         goalProgressPct: Math.min(100, Math.round((todayCount / dailyGoal) * 100)),
-        last7Days
+        days
     };
 }
 
