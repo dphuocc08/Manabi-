@@ -641,20 +641,21 @@ try {
 
         // Helper gọi sync_progress dưới phiên thật của một user
         const syncSql = `select public.sync_progress($1, $2::jsonb, $3) as result`;
-        const now = new Date();
-        const todayLocalDay = Storage.localDay(now);
-        const todayLocalDate = Storage.formatLocalDateKey(now);
-        const tzOffset = now.getTimezoneOffset();
+        // Mô phỏng học viên ở Việt Nam ngay lúc bật xếp hạng, độc lập với múi giờ máy chạy test.
+        const tzOffset = -7 * 60; // getTimezoneOffset() = UTC - giờ Việt Nam
+        const optedInAt = Date.parse(optedIn.rows[0].res.leaderboardOptedInAt);
+        const todayLocalDay = Math.floor((optedInAt - tzOffset * 60_000) / 86_400_000);
+        const todayLocalDate = Storage.localDayToDateKey(todayLocalDay);
 
         // C05: Chặn ngày học tương lai, số lượt học âm/0, múi giờ không hợp lệ
-        const tomorrow = new Date(now.getTime() + 86400000 * 2);
+        const futureDay = todayLocalDay + 2;
         const futureEvt = {
             eventId: crypto.randomUUID(),
             userId: USER_C,
             type: "study_activity",
             payload: { delta: 5 },
-            localDay: Storage.localDay(tomorrow),
-            localDate: Storage.formatLocalDateKey(tomorrow),
+            localDay: futureDay,
+            localDate: Storage.localDayToDateKey(futureDay),
             tzOffsetMinutes: tzOffset
         };
         await assert.rejects(
@@ -731,16 +732,14 @@ try {
         ok("C06/B02", "Retry cùng eventId 3 lần chỉ tính đúng 1 lần (study_count = 6, leaderboard_eligible = true)");
 
         // B09: Offline hơn 48 giờ -> VẪN bảo toàn 100% tiến độ cá nhân, chỉ đánh dấu chưa đủ điều kiện xếp hạng
-        const fiveDaysAgo = new Date(now.getTime() - 86400000 * 5);
-        const oldDayNum = Storage.localDay(fiveDaysAgo);
-        const oldDateKey = Storage.formatLocalDateKey(fiveDaysAgo);
+        const oldDayNum = todayLocalDay - 5;
         const offlineOver48Evt = {
             eventId: crypto.randomUUID(),
             userId: USER_C,
             type: "study_activity",
             payload: { delta: 10 },
             localDay: oldDayNum,
-            localDate: oldDateKey,
+            localDate: Storage.localDayToDateKey(oldDayNum),
             tzOffsetMinutes: tzOffset
         };
         await runAs("authenticated", USER_C, syncSql, [USER_C, JSON.stringify([offlineOver48Evt]), 0]);
