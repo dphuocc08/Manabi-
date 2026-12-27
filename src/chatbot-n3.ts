@@ -58,12 +58,8 @@ export function initChatbotWidget(): void {
       border: 0; border-radius: 14px; padding: 4px 8px; margin-left: auto;
       color: var(--lib-ink); background: transparent;
     }
-    .launcher[aria-expanded="true"] .mascot-bubble { display: none; }
-    .launcher:hover .mascot-bubble, .launcher:focus-visible .mascot-bubble {
-      border-color: var(--lib-rust);
-    }
-    .launcher:hover .mascot-bubble::after, .launcher:focus-visible .mascot-bubble::after {
-      border-color: var(--lib-rust);
+    @media (max-width: 1100px) {
+      .launcher { display: none; }
     }
     .panel {
       position: absolute; right: 0; bottom: calc(100% + 12px);
@@ -99,19 +95,6 @@ export function initChatbotWidget(): void {
     header, form { display: flex; gap: 8px; align-items: center; padding: 12px; background: var(--lib-paper-card); }
     header { justify-content: space-between; border-bottom: 1px solid var(--lib-line-soft); padding-left: 16px; }
     h2 { margin: 0; font-size: 17px; }
-    .mascot-bubble {
-      display: var(--chat-hint-display, block);
-      position: relative; padding: 6px 14px;
-      border: 1px solid var(--lib-line); border-radius: 14px;
-      background: var(--lib-paper-card); color: var(--lib-ink);
-      font-size: 14px; font-weight: 700; text-align: center;
-    }
-    .mascot-bubble::after {
-      content: ''; position: absolute; bottom: -5px; left: calc(50% - 4px);
-      width: 8px; height: 8px; transform: rotate(45deg);
-      background: var(--lib-paper-card);
-      border-right: 1px solid var(--lib-line); border-bottom: 1px solid var(--lib-line);
-    }
     .robot {
       position: relative; display: grid; place-items: center;
       width: 52px; height: 34px; margin-top: 7px;
@@ -184,13 +167,13 @@ export function initChatbotWidget(): void {
     send.type = "submit";
     form.append(input, send);
     const launcher = button("", "launcher");
-    const hint = element("span", "mascot-bubble", "Bạn đang thắc mắc gì?");
+    const headerChat = document.getElementById("header-chat");
     const robot = element("span", "robot");
     robot.setAttribute("aria-hidden", "true");
     robot.append(element("span", "robot-face"));
-    launcher.append(hint, robot);
+    launcher.append(robot);
     launcher.lang = "vi";
-    const openLabel = `${hint.textContent} Mở chat`;
+    const openLabel = "Mở chat";
     launcher.setAttribute("aria-label", openLabel);
     launcher.setAttribute("aria-controls", panel.id);
 
@@ -207,7 +190,7 @@ export function initChatbotWidget(): void {
         | undefined;
 
     function getResizeBounds() {
-        const anchor = launcher.getBoundingClientRect();
+        const anchor = host.getBoundingClientRect();
         return { right: anchor.right, bottom: anchor.top - panelGap };
     }
 
@@ -232,10 +215,14 @@ export function initChatbotWidget(): void {
         launcher.setAttribute("aria-expanded", String(open));
         launcher.setAttribute("aria-label", open ? "Thu gọn chat" : openLabel);
         if (open && customSize) applySize(customSize, getResizeBounds());
-        (open ? input : launcher).focus();
+        headerChat?.setAttribute("aria-expanded", String(open));
+        headerChat?.setAttribute("aria-label", open ? "Thu gọn chat" : openLabel);
+        const trigger = launcher.offsetWidth ? launcher : headerChat;
+        (open ? input : trigger)?.focus();
     }
 
     launcher.setAttribute("aria-expanded", "false");
+    headerChat?.addEventListener("click", () => setOpen(panel.hidden));
     launcher.addEventListener("click", () => setOpen(panel.hidden));
     close.addEventListener("click", () => setOpen(false));
     shadow.addEventListener("keydown", (e) => {

@@ -60,37 +60,17 @@ export interface HomeViewCallbacks {
 let homeCallbacks: HomeViewCallbacks | null = null;
 let listenersBound = false;
 
+const STUDY_MODES: StudyMode[] = ["two_step", "context_fill", "listen_meaning"];
 const STUDY_MODE_LABELS: Record<StudyMode, string> = {
     two_step: "Luyện từ vựng (2 Bước)",
     context_fill: "Điền từ theo ngữ cảnh",
     listen_meaning: "Nghe và chọn nghĩa"
 };
 
-function closeStudyModeDetails(restoreFocus = false): void {
-    const details = document.getElementById("study-mode-details") as HTMLDetailsElement | null;
-    const summary = document.getElementById("study-mode-summary") as HTMLElement | null;
-    if (details?.open) {
-        details.open = false;
-    }
-    if (restoreFocus) {
-        summary?.focus();
-    }
-}
-
-function formatBatchMetaLine(part: string, itemCount: number): string {
-    const raw = String(part || "").trim();
-    const match = raw.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-    if (match) {
-        const partLabel = match[1].trim();
-        const rangeLabel = match[2].trim().replace(/\s*~\s*/g, "–");
-        return `${partLabel} · ${rangeLabel} · ${itemCount} từ`;
-    }
-    return raw ? `${raw} · ${itemCount} từ` : `${itemCount} từ`;
-}
-
 export function setStudyMode(mode: string): void {
     state.studyMode = Storage.setStudyMode(mode);
     renderModeSwitcher();
+    renderContinueCard();
 }
 
 export function renderContinueLoadingState(levelId?: string): void {
@@ -195,18 +175,8 @@ export function jumpToLibrarySection(sectionId: string): void {
 }
 
 export function focusGlobalSearch(): void {
-    showScreen("selection-screen");
-    if (state.n3SubjectTab !== "vocab") {
-        state.n3SubjectTab = "vocab";
-        renderCatalogPanels();
-    }
-    renderLevelHeader();
-    renderMistakeBanner();
-    const input = document.getElementById("global-search-input") as HTMLInputElement | null;
-    if (input) {
-        input.scrollIntoView({ behavior: "smooth", block: "center" });
-        setTimeout(() => input.focus(), 120);
-    }
+    document.querySelector<HTMLDialogElement>("#search-dialog")?.showModal();
+    document.getElementById("global-search-input")?.focus();
 }
 
 export function renderHome(): void {
@@ -223,12 +193,6 @@ export function renderHome(): void {
 }
 
 export function renderLevelHeader(): void {
-    const meta = getCurrentLevelMeta();
-    const levelPill = document.getElementById("header-level-pill");
-    if (levelPill) {
-        levelPill.textContent = meta.code;
-    }
-
     const headerLevelBtns = document.querySelectorAll<HTMLElement>("[data-header-level]");
     headerLevelBtns.forEach((btn) => {
         const lvlId = btn.getAttribute("data-header-level");
@@ -273,11 +237,10 @@ function getValidActiveSessionForHome() {
 }
 
 type NextRecommendation =
-    | { kind: "all_completed"; entry: null; levelMeta: LevelManifestEntry; prevLabel?: string }
+    | { kind: "all_completed"; entry: null }
     | {
           kind: "next_after_completed" | "next_incomplete" | "first_batch";
           entry: OrderedBatchEntry;
-          prevLabel: string;
       };
 
 function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
@@ -311,8 +274,7 @@ function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
                 if (nextAfterLast) {
                     return {
                         kind: "next_after_completed",
-                        entry: nextAfterLast,
-                        prevLabel: `${existsInLevel.unit.code} · ${formatShortPart(existsInLevel.batch.part)}`
+                        entry: nextAfterLast
                     };
                 }
                 const firstIncomplete = ordered.find(
@@ -326,14 +288,12 @@ function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
                 if (firstIncomplete) {
                     return {
                         kind: "next_incomplete",
-                        entry: firstIncomplete,
-                        prevLabel: `${existsInLevel.unit.code} · ${formatShortPart(existsInLevel.batch.part)}`
+                        entry: firstIncomplete
                     };
                 }
                 return {
                     kind: "all_completed",
-                    entry: null,
-                    levelMeta: getCurrentLevelMeta()
+                    entry: null
                 };
             }
         }
@@ -366,48 +326,26 @@ function getRecommendedNextBatchForCurrentLevel(): NextRecommendation | null {
         if (nextAfterLatest) {
             return {
                 kind: "next_after_completed",
-                entry: nextAfterLatest,
-                prevLabel: `${latestCompletedEntry.unit.code} · ${formatShortPart(latestCompletedEntry.batch.part)}`
+                entry: nextAfterLatest
             };
         }
         const firstIncomplete = ordered.find((e) => !completedBatches[e.batch.batchKey]);
         if (firstIncomplete) {
             return {
                 kind: "next_incomplete",
-                entry: firstIncomplete,
-                prevLabel: `${latestCompletedEntry.unit.code} · ${formatShortPart(latestCompletedEntry.batch.part)}`
+                entry: firstIncomplete
             };
         }
         return {
             kind: "all_completed",
-            entry: null,
-            levelMeta: getCurrentLevelMeta()
+            entry: null
         };
     }
 
     return {
         kind: "first_batch",
-        entry: ordered[0],
-        prevLabel: ""
+        entry: ordered[0]
     };
-}
-
-function describeQuizStep(session: SavedActiveSession): string {
-    if (session.studyMode === "context_fill") {
-        return session.quizStep === 3 ? "Đang xem giải thích" : "Điền ngữ cảnh";
-    }
-    if (session.studyMode === "listen_meaning") {
-        return session.quizStep === 3 ? "Đang xem giải thích" : "Nghe chọn nghĩa";
-    }
-    if (session.quizStep === 3) return "Đang xem giải thích";
-    if (session.quizStep === 2) return "Bước 2 (Gõ nghĩa)";
-    return "Bước 1 (Chọn đọc)";
-}
-
-function getStudyModeShortLabel(mode: StudyMode): string {
-    if (mode === "context_fill") return "Ngữ cảnh";
-    if (mode === "listen_meaning") return "Nghe nghĩa";
-    return "2 Bước";
 }
 
 export function continueLearning(): void {
@@ -434,132 +372,47 @@ export function renderContinueCard(): void {
         return;
     }
 
-    const activeInfo = getValidActiveSessionForHome();
-    if (activeInfo) {
-        const { session, levelCode, unitCode, part, partTitle } = activeInfo;
-        const total = session.questions.length;
-        const qNum = session.currentIndex + 1;
-        const pct = Math.round(((session.quizStep === 3 ? qNum : session.currentIndex) / total) * 100);
-        const modeText = getStudyModeShortLabel(session.studyMode);
-        const stepText = describeQuizStep(session);
-        const shortPart = formatShortPart(part);
-        const lessonTitle = partTitle
-            ? `${levelCode} · ${unitCode} · ${shortPart} — ${partTitle}`
-            : `${levelCode} · ${unitCode} · ${part}`;
+    const active = getValidActiveSessionForHome();
+    const next = active ? null : getRecommendedNextBatchForCurrentLevel();
+    const level = getCurrentLevelMeta().code;
+    let path: string;
+    let title: string;
+    let detail: string;
+    let label: string;
+    let action: string;
 
-        container.innerHTML = `
-            <div class="lib-resume-card is-in-progress">
-                <div class="lib-resume-main">
-                    <div class="lib-resume-copy">
-                        <div class="lib-resume-badges">
-                            <span class="lib-resume-pill is-live">Đang học · Câu ${qNum}/${total}</span>
-                            <span class="lib-resume-score">✓ ${session.correctCount} · ✕ ${session.wrongCount}</span>
-                        </div>
-                        <p class="lib-resume-heading">${escapeHtml(lessonTitle)}</p>
-                        <p class="lib-resume-meta">
-                            ${escapeHtml(part)} · ${escapeHtml(modeText)} (${escapeHtml(stepText)})
-                        </p>
-                        <div class="lib-resume-track" aria-hidden="true">
-                            <div class="lib-resume-fill" style="width: ${pct}%"></div>
-                        </div>
-                    </div>
-                    <div class="lib-resume-cta-col">
-                        <button id="continue-learning-btn" type="button" data-resume-action="resume" class="lib-resume">
-                            <span class="lib-resume-label">Học tiếp</span>
-                            <span class="lib-resume-arrow" aria-hidden="true">→</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
+    if (active) {
+        const { session, levelCode, unitCode, part, partTitle } = active;
+        path = `${levelCode} / ${unitCode} / ${formatShortPart(part)}`;
+        title = partTitle || part;
+        detail = `${STUDY_MODE_LABELS[session.studyMode]} · Câu ${session.currentIndex + 1}/${session.questions.length}`;
+        label = "Học tiếp";
+        action = "resume";
+    } else if (!next) {
+        container.innerHTML = `<p class="lib-resume-status-text">Chưa có bài học khả dụng cho JLPT ${escapeHtml(level)}.</p>`;
         return;
+    } else if (next.kind === "all_completed") {
+        path = `JLPT ${level}`;
+        title = "Đã hoàn thành tất cả các chặng";
+        detail = "Ôn 20 từ ngẫu nhiên để củng cố kiến thức.";
+        label = "Ôn tổng hợp";
+        action = "random-20";
+    } else {
+        const { unit, batch } = next.entry;
+        path = `${level} / ${unit.code} / ${formatShortPart(batch.part)}`;
+        title = batch.partTitle || unit.title;
+        detail = `${STUDY_MODE_LABELS[state.studyMode]} · ${batch.items.length} từ`;
+        label = next.kind === "first_batch" ? "Bắt đầu học" : "Học tiếp";
+        action = "start-batch";
     }
-
-    const recommendation = getRecommendedNextBatchForCurrentLevel();
-    if (!recommendation) {
-        const meta = getCurrentLevelMeta();
-        container.innerHTML = `
-            <div class="lib-resume-card is-status" role="status" aria-live="polite">
-                <p class="lib-resume-status-text">Chưa có bài học khả dụng cho <strong>JLPT ${escapeHtml(meta.code)}</strong>.</p>
-            </div>
-        `;
-        return;
-    }
-
-    if (recommendation.kind === "all_completed") {
-        const lvlCode = recommendation.levelMeta.code;
-        container.innerHTML = `
-            <div class="lib-resume-card is-completed">
-                <div class="lib-resume-main">
-                    <div class="lib-resume-copy">
-                        <div class="lib-resume-badges">
-                            <span class="lib-resume-pill is-done">🏆 Hoàn thành ${escapeHtml(lvlCode)}</span>
-                        </div>
-                        <p class="lib-resume-heading">Đã hoàn thành toàn bộ cấp độ JLPT ${escapeHtml(lvlCode)}</p>
-                        <p class="lib-resume-meta">Làm lượt ôn ngẫu nhiên 20 từ trên toàn bộ giáo trình để giữ trí nhớ.</p>
-                    </div>
-                    <div class="lib-resume-cta-col">
-                        <button id="continue-learning-btn" type="button" data-resume-action="random-20" class="lib-resume">
-                            <span class="lib-resume-label">Ôn tổng hợp</span>
-                            <span class="lib-resume-arrow" aria-hidden="true">→</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
-        return;
-    }
-
-    const { entry, kind, prevLabel } = recommendation;
-    const shortPart = formatShortPart(entry.batch.part);
-    const isFirst = kind === "first_batch";
-    const ctaLabel = isFirst ? "Bắt đầu học" : "Học tiếp";
-    const statusPill = isFirst ? "Chặng đầu tiên" : "Chặng tiếp theo";
-    const topicTitle = entry.batch.partTitle || entry.unit.title;
-    const lessonHeading = `${entry.levelMeta.code} · ${entry.unit.code} · ${shortPart} — ${topicTitle}`;
-    const detailText = prevLabel
-        ? `Vừa xong ${prevLabel} · ${entry.batch.items.length} từ trong chặng này`
-        : `${entry.unit.title} · ${entry.batch.items.length} từ trong chặng đầu tiên`;
 
     container.innerHTML = `
-        <div class="lib-resume-card">
-            <div class="lib-resume-main">
-                <div class="lib-resume-copy">
-                    <div class="lib-resume-badges">
-                        <span class="lib-resume-pill">${escapeHtml(statusPill)}</span>
-                        <span class="lib-resume-score">${entry.batch.items.length} từ</span>
-                    </div>
-                    <p class="lib-resume-heading">${escapeHtml(lessonHeading)}</p>
-                    <p class="lib-resume-meta">${escapeHtml(detailText)}</p>
-                </div>
-                <div class="lib-resume-cta-col">
-                    <button id="continue-learning-btn" type="button"
-                        data-resume-action="start-batch"
-                        data-unit-id="${escapeHtml(entry.unit.id)}"
-                        data-batch-part="${escapeHtml(entry.batch.part)}"
-                        class="lib-resume">
-                        <span class="lib-resume-label">${escapeHtml(ctaLabel)}</span>
-                        <span class="lib-resume-arrow" aria-hidden="true">→</span>
-                    </button>
-                </div>
-            </div>
-            <div class="lib-resume-secondary-row">
-                <button type="button"
-                    data-resume-action="preview-batch"
-                    data-unit-id="${escapeHtml(entry.unit.id)}"
-                    data-batch-part="${escapeHtml(entry.batch.part)}"
-                    class="lib-resume-secondary">
-                    Xem trước
-                </button>
-                <button type="button"
-                    data-resume-action="flashcard-batch"
-                    data-unit-id="${escapeHtml(entry.unit.id)}"
-                    data-batch-part="${escapeHtml(entry.batch.part)}"
-                    class="lib-resume-secondary">
-                    Lật thẻ
-                </button>
-            </div>
-        </div>
+        <p class="lesson-path">${escapeHtml(path)}</p>
+        <h1>${escapeHtml(title)}</h1>
+        <p class="lesson-meta">${escapeHtml(detail)}</p>
+        <button type="button" id="continue-learning-btn" data-resume-action="${action}" class="lib-resume">
+            ${label} <span aria-hidden="true">→</span>
+        </button>
     `;
 }
 
@@ -620,13 +473,7 @@ export function renderLevelSwitcher(): void {
 }
 
 export function renderModeSwitcher(): void {
-    const modes: StudyMode[] = ["two_step", "context_fill", "listen_meaning"];
-    const currentLabel = document.getElementById("study-mode-current-label");
-    if (currentLabel) {
-        currentLabel.textContent = STUDY_MODE_LABELS[state.studyMode] || STUDY_MODE_LABELS.two_step;
-    }
-
-    for (const mode of modes) {
+    for (const mode of STUDY_MODES) {
         const btn = document.getElementById(`mode-btn-${mode}`);
         const badge = document.getElementById(`mode-badge-${mode}`);
         const isSelected = state.studyMode === mode;
@@ -645,12 +492,6 @@ export function renderMistakeBanner(): void {
     const wrongIds = Storage.getWrongIds().filter((id) => levelVocabIds.has(id));
     const count = wrongIds.length;
     const meta = getCurrentLevelMeta();
-
-    const headerMistakeCount = document.getElementById("header-mistake-count");
-    if (headerMistakeCount) {
-        headerMistakeCount.textContent = String(count);
-        headerMistakeCount.classList.toggle("hidden", count === 0);
-    }
 
     const reviewBadge = document.getElementById("nav-review-badge");
     if (reviewBadge) {
@@ -701,7 +542,7 @@ export function renderCatalogPanels(): void {
     const grammarPanel = document.getElementById("lib-grammar-panel");
 
     if (headingEl) {
-        headingEl.textContent = `Mục lục ${meta.code}`;
+        headingEl.textContent = `Bài học ${meta.code}`;
     }
 
     if (tabsBar) {
@@ -745,22 +586,6 @@ export function renderCatalogPanels(): void {
     }
 }
 
-function getDefaultOpenUnitId(
-    levelUnits: Array<{ id: string }>,
-    activeSession: SavedActiveSession | null
-): string | null {
-    if (!levelUnits || levelUnits.length === 0) return null;
-    if (activeSession && activeSession.levelId === state.currentLevel) {
-        const found = levelUnits.find((u) => u.id === activeSession.unitId);
-        if (found) return found.id;
-    }
-    const rec = getRecommendedNextBatchForCurrentLevel();
-    if (rec && rec.entry && rec.entry.unit) {
-        return rec.entry.unit.id;
-    }
-    return levelUnits[0].id;
-}
-
 export function renderUnitsList(): void {
     const container = document.getElementById("units-container");
     if (!container) return;
@@ -779,8 +604,10 @@ export function renderUnitsList(): void {
 
     const masteredSet = new Set(Storage.getMasteredIds());
     const completedBatches = Storage.getCompletedBatches();
-    const activeSession = Storage.getActiveSession();
-    const defaultOpenId = getDefaultOpenUnitId(levelUnits, activeSession);
+    const saved = Storage.getActiveSession();
+    const activeSession = saved?.levelId === state.currentLevel ? saved : null;
+    const suggested = activeSession ? null : getRecommendedNextBatchForCurrentLevel()?.entry;
+    const defaultOpenId = activeSession?.unitId ?? suggested?.unit.id ?? levelUnits[0].id;
 
     container.innerHTML = levelUnits
         .map((unit) => {
@@ -790,101 +617,77 @@ export function renderUnitsList(): void {
             const isOpen = unit.id === defaultOpenId;
 
             const batchesHtml = unit.batches
-                .map((batch) => {
+                .map((batch, index) => {
                     const record = Storage.getCompletedBatchRecord(
                         completedBatches,
                         batch.batchKey,
                         batch.legacyBatchKey
                     );
-                    const isActiveBatch = Boolean(
-                        activeSession &&
-                            activeSession.unitId === unit.id &&
-                            activeSession.part === batch.part
-                    );
+                    const isActiveBatch = activeSession?.unitId === unit.id && activeSession.part === batch.part;
 
-                    let statusBadgeHtml = "";
-                    if (isActiveBatch && activeSession) {
-                        statusBadgeHtml = `<span class="lib-batch-badge is-active">Đang học ${activeSession.currentIndex + 1}/${activeSession.questions.length}</span>`;
-                    } else if (record) {
-                        statusBadgeHtml = `<span class="lib-batch-badge is-done">✓ ${record.bestPct}%</span>`;
-                    }
-                    const metaLine = formatBatchMetaLine(batch.part, batch.items.length);
-
+                    const current = isActiveBatch || suggested?.batch.batchKey === batch.batchKey;
+                    const status = isActiveBatch && activeSession
+                        ? ` · Câu ${activeSession.currentIndex + 1}/${activeSession.questions.length}`
+                        : record ? ` · ✓ ${record.bestPct}%` : "";
+                    const batchTitle = batch.partTitle || batch.part || "Nhóm từ vựng";
+                    const attrs = `data-unit-id="${escapeHtml(unit.id)}" data-batch-part="${escapeHtml(batch.part)}"`;
                     return `
-                        <div class="lib-batch-card ${isActiveBatch ? "is-active" : record ? "is-done" : ""}">
-                            <div class="lib-batch-head">
-                                <div class="lib-batch-title-row">
-                                    <div class="lib-batch-title">
-                                        ${escapeHtml(batch.partTitle || batch.part || "Nhóm từ vựng")}
-                                    </div>
-                                    ${statusBadgeHtml}
+                        <div class="lesson-row${current ? " is-current" : ""}">
+                            <span class="lesson-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>
+                            <div class="lesson-copy">
+                                <strong>${escapeHtml(batchTitle)}</strong>
+                                <small>${escapeHtml(formatShortPart(batch.part))} · ${batch.items.length} từ${escapeHtml(status)}</small>
+                            </div>
+                            <button type="button" data-unit-action="${isActiveBatch ? "resume" : "quiz-batch"}"
+                                ${attrs} class="lesson-start">
+                                ${isActiveBatch ? "Học tiếp" : record ? "Ôn lại" : "Học"} <span aria-hidden="true">→</span>
+                            </button>
+                            <details class="lesson-more" name="lesson-options">
+                                <summary aria-label="Tùy chọn cho ${escapeHtml(batchTitle)}">•••</summary>
+                                <div class="lesson-menu">
+                                    <button type="button" data-unit-action="preview" ${attrs}>Xem từ</button>
+                                    <button type="button" data-unit-action="flashcard-batch" ${attrs}>Lật thẻ</button>
+                                    <button type="button" data-unit-action="mode" aria-haspopup="dialog">Đổi chế độ luyện</button>
+                                    ${isActiveBatch ? `<button type="button" data-unit-action="quiz-batch" ${attrs}>Làm lại từ đầu</button>` : ""}
                                 </div>
-                                <div class="lib-batch-meta">${escapeHtml(metaLine)}</div>
-                            </div>
-                            <div class="lib-batch-actions">
-                                <button type="button"
-                                    data-unit-action="quiz-batch"
-                                    data-unit-id="${escapeHtml(unit.id)}"
-                                    data-batch-part="${escapeHtml(batch.part)}"
-                                    class="lib-btn-primary lib-batch-primary">
-                                    Làm bài
-                                </button>
-                                <button type="button"
-                                    data-unit-action="preview"
-                                    data-unit-id="${escapeHtml(unit.id)}"
-                                    data-batch-part="${escapeHtml(batch.part)}"
-                                    class="lib-btn-text">
-                                    Xem từ
-                                </button>
-                                <button type="button"
-                                    data-unit-action="flashcard-batch"
-                                    data-unit-id="${escapeHtml(unit.id)}"
-                                    data-batch-part="${escapeHtml(batch.part)}"
-                                    class="lib-btn-text">
-                                    Lật thẻ
-                                </button>
-                            </div>
+                            </details>
                         </div>
                     `;
                 })
                 .join("");
 
+            const reading = Study.readingMarkup(unit);
             return `
                 <details id="unit-card-${escapeHtml(unit.id)}" class="lib-unit scroll-mt-24" ${isOpen ? "open" : ""}>
                     <summary class="lib-unit-summary">
                         <small class="lib-unit-code">${escapeHtml(unit.code)}</small>
                         <span class="lib-unit-title jp-text">${escapeHtml(unit.title)}</span>
-                        <span class="lib-unit-progress">${masteredInUnit}/${totalItems} (${masteryPct}%)</span>
+                        <span class="lib-unit-progress" title="Đã nắm ${masteryPct}%">${masteredInUnit}/${totalItems} từ</span>
                     </summary>
                     <div class="lib-unit-body">
-                        <div class="lib-unit-bar-row">
-                            <span class="lib-unit-range">Từ ${escapeHtml(unit.range)} · ${totalItems} từ</span>
-                            <div class="lib-unit-track" aria-hidden="true">
-                                <div class="lib-unit-fill" style="width: ${masteryPct}%"></div>
+                        ${batchesHtml}
+                        <details class="unit-extras">
+                            <summary>${reading ? "Bài đọc và ôn" : "Ôn"} cả ${escapeHtml(unit.code)} <span aria-hidden="true">⌄</span></summary>
+                            ${reading}
+                            <div class="lib-unit-footer">
+                                <button type="button"
+                                    data-unit-action="flashcard-unit"
+                                    data-unit-id="${escapeHtml(unit.id)}"
+                                    class="lib-btn-outline"${totalItems ? "" : " disabled"}>
+                                    Flashcard cả bài
+                                </button>
+                                <button type="button" data-dictation-unit="${escapeHtml(unit.id)}" class="lib-btn-outline"${totalItems ? "" : " disabled"}>
+                                    Nghe và gõ chính tả
+                                </button>
+                                <button type="button"
+                                    data-unit-action="quiz-unit"
+                                    data-unit-id="${escapeHtml(unit.id)}"
+                                    class="lib-btn-unit-all">
+                                    <span>Ôn toàn bộ ${escapeHtml(unit.code)} (${totalItems} từ)</span>
+                                    <span aria-hidden="true">→</span>
+                                </button>
                             </div>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            ${batchesHtml}
-                        </div>
-                        ${Study.readingMarkup(unit)}
-                        <div class="lib-unit-footer">
-                            <button type="button"
-                                data-unit-action="flashcard-unit"
-                                data-unit-id="${escapeHtml(unit.id)}"
-                                class="lib-btn-outline"${totalItems ? "" : " disabled"}>
-                                🃏 Flashcard cả bài
-                            </button>
-                            <button type="button" data-dictation-unit="${escapeHtml(unit.id)}" class="lib-btn-outline"${totalItems ? "" : " disabled"}>
-                                Nghe và gõ chính tả
-                            </button>
-                            <button type="button"
-                                data-unit-action="quiz-unit"
-                                data-unit-id="${escapeHtml(unit.id)}"
-                                class="lib-btn-unit-all">
-                                <span>Ôn toàn bộ ${escapeHtml(unit.code)} (${totalItems} từ)</span>
-                                <span aria-hidden="true">→</span>
-                            </button>
-                        </div>
+                        </details>
                     </div>
                 </details>
             `;
@@ -902,20 +705,25 @@ export function setupHomeViewListeners(callbacks: HomeViewCallbacks): void {
     document.getElementById("n3-tab-vocab")?.addEventListener("click", () => selectN3Tab("vocab"));
     document.getElementById("n3-tab-grammar")?.addEventListener("click", () => selectN3Tab("grammar"));
 
-    const pickMode = (mode: StudyMode): void => {
-        setStudyMode(mode);
-        closeStudyModeDetails(true);
-    };
-    document.getElementById("mode-btn-two_step")?.addEventListener("click", () => pickMode("two_step"));
-    document.getElementById("mode-btn-context_fill")?.addEventListener("click", () => pickMode("context_fill"));
-    document.getElementById("mode-btn-listen_meaning")?.addEventListener("click", () => pickMode("listen_meaning"));
+    const modeDialog = document.querySelector<HTMLDialogElement>("#mode-dialog");
+    for (const mode of STUDY_MODES) {
+        document.getElementById(`mode-btn-${mode}`)?.addEventListener("click", () => {
+            setStudyMode(mode);
+            modeDialog?.close();
+        });
+    }
 
-    const modeDetails = document.getElementById("study-mode-details") as HTMLDetailsElement | null;
-    modeDetails?.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && modeDetails.open) {
-            e.preventDefault();
-            closeStudyModeDetails(true);
-        }
+    function dismissOptions(returnFocus = false): void {
+        const options = document.querySelector<HTMLDetailsElement>(".lesson-more[open]");
+        if (!options) return;
+        options.open = false;
+        if (returnFocus) options.querySelector("summary")?.focus();
+    }
+    document.addEventListener("click", (event) => {
+        if (!(event.target as Element).closest(".lesson-more")) dismissOptions();
+    }, true);
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") dismissOptions(true);
     });
 
     document.getElementById("mistake-banner-view-btn")?.addEventListener("click", () => callbacks.onOpenMistakeBank());
@@ -930,16 +738,7 @@ export function setupHomeViewListeners(callbacks: HomeViewCallbacks): void {
     });
 
     document.getElementById("continue-learning-card")?.addEventListener("click", (e) => {
-        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-resume-action]");
-        if (!btn) return;
-        const act = btn.dataset.resumeAction;
-        const unitId = btn.dataset.unitId || "";
-        const part = btn.dataset.batchPart || "";
-        if (act === "resume") callbacks.onResumeSavedSession();
-        else if (act === "random-20") callbacks.onStartGlobalRandomQuiz(20);
-        else if (act === "start-batch" && unitId && part) callbacks.onStartBatchQuiz(unitId, part);
-        else if (act === "preview-batch" && unitId && part) callbacks.onOpenBatchPreview(unitId, part);
-        else if (act === "flashcard-batch" && unitId && part) callbacks.onOpenBatchFlashcard(unitId, part);
+        if ((e.target as Element).closest("#continue-learning-btn")) continueLearning();
     });
 
     document.getElementById("units-container")?.addEventListener("click", (e) => {
@@ -948,7 +747,10 @@ export function setupHomeViewListeners(callbacks: HomeViewCallbacks): void {
         const act = btn.dataset.unitAction;
         const unitId = btn.dataset.unitId || "";
         const part = btn.dataset.batchPart || "";
-        if (act === "preview" && unitId && part) callbacks.onOpenBatchPreview(unitId, part);
+        dismissOptions(true);
+        if (act === "mode") modeDialog?.showModal();
+        else if (act === "resume") callbacks.onResumeSavedSession();
+        else if (act === "preview" && unitId && part) callbacks.onOpenBatchPreview(unitId, part);
         else if (act === "flashcard-batch" && unitId && part) callbacks.onOpenBatchFlashcard(unitId, part);
         else if (act === "quiz-batch" && unitId && part) callbacks.onStartBatchQuiz(unitId, part);
         else if (act === "flashcard-unit" && unitId) callbacks.onOpenUnitFlashcard(unitId);

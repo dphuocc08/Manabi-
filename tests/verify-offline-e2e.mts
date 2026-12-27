@@ -314,9 +314,9 @@ try {
 
     // 5. Chuyển cấp độ N5 -> N4 -> N3 khi offline
     for (const [lvl, expectedHeading, expectedSub] of [
-        ["n5", "Mục lục N5", "25 bài học · 760 từ"],
-        ["n4", "Mục lục N4", "25 bài học · 600 từ"],
-        ["n3", "Mục lục N3", "14 unit · 880 từ"]
+        ["n5", "Bài học N5", "25 bài học · 760 từ"],
+        ["n4", "Bài học N4", "25 bài học · 600 từ"],
+        ["n3", "Bài học N3", "14 unit · 880 từ"]
     ] as const) {
         await cdp.eval(
             s2,
@@ -336,6 +336,28 @@ try {
         );
         console.log(`  ✓ Chọn ${lvl.toUpperCase()} offline: ${expectedHeading} (${count})`);
     }
+
+    // Các công cụ của chặng vẫn truy cập được ngoại tuyến sau khi thu gọn.
+    const compact = await cdp.eval(s2, `(() => {
+        const row = document.querySelector("#units-container .lesson-row.is-current");
+        if (!row) return null;
+        const options = row.querySelector(".lesson-more");
+        const collapsed = !options.open;
+        options.querySelector("summary").click();
+        const actions = Array.from(options.querySelectorAll("button"))
+            .filter(button => button.getClientRects().length)
+            .map(button => button.dataset.unitAction);
+        options.querySelector('[data-unit-action="mode"]').click();
+        const dialog = document.getElementById("mode-dialog");
+        const modeOpen = dialog.open;
+        dialog.close();
+        return { collapsed, actions, modeOpen, closed: !options.open, resume: row.querySelector(".lesson-start").dataset.unitAction };
+    })()`);
+    assert.deepEqual(compact, {
+        collapsed: true, actions: ["preview", "flashcard-batch", "mode", "quiz-batch"],
+        modeOpen: true, closed: true, resume: "resume"
+    });
+    console.log("  ✓ Học tiếp và các tùy chọn của chặng đang học hoạt động ngoại tuyến");
 
     // 6. Tiếp tục quiz đang dở (câu 3/5 -> 5/5) khi offline và xem kết quả tổng kết
     await cdp.eval(s2, `document.querySelector('[data-resume-action="resume"]')?.click()`);

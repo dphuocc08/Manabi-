@@ -92,20 +92,7 @@ export function renderStreak(): void {
     studyCallbacks?.onRefreshProgress();
     const stats = Storage.getStreakStats();
 
-    const headerPill = byId("header-streak-pill");
-    if (headerPill) {
-        const countEl = byId("header-streak-count");
-        if (countEl) {
-            countEl.textContent = `${stats.currentStreak} ngày`;
-        } else {
-            headerPill.textContent = `🔥 ${stats.currentStreak} ngày`;
-        }
-        headerPill.classList.toggle("is-lit", stats.studiedToday);
-        headerPill.classList.toggle("is-goal-met", stats.goalMetToday);
-        headerPill.title = `Chuỗi ${stats.currentStreak} ngày · Hôm nay: ${stats.todayCount}/${stats.dailyGoal} lượt học`;
-    }
-
-    const currentEl = byId("streak-current");
+    const currentEl = byId("header-streak-count");
     if (currentEl) currentEl.textContent = `${stats.currentStreak} ngày`;
 
     const bestEl = byId("streak-best");
@@ -113,15 +100,7 @@ export function renderStreak(): void {
 
     const noteEl = byId("streak-note");
     if (noteEl) {
-        let note = "Trả lời một câu hoặc lật thẻ để bắt đầu chuỗi ngày học.";
-        if (stats.goalMetToday) {
-            note = `🎉 Đã hoàn thành mục tiêu hôm nay (${stats.todayCount}/${stats.dailyGoal} lượt)!`;
-        } else if (stats.studiedToday) {
-            note = `Đã ghi nhận hôm nay (${stats.todayCount}/${stats.dailyGoal} lượt). Hẹn bạn ngày mai!`;
-        } else if (stats.currentStreak > 0) {
-            note = `Học ngay hôm nay để nối tiếp chuỗi ${stats.currentStreak} ngày.`;
-        }
-        noteEl.textContent = note;
+        noteEl.textContent = `Hôm nay · ${stats.todayCount}/${stats.dailyGoal} lượt`;
         noteEl.classList.toggle("is-done", stats.goalMetToday);
     }
 
@@ -168,20 +147,11 @@ export function renderStudyHub(options?: { loading?: boolean; levelId?: string }
     const count = items.length;
     const level = (options?.levelId || state.currentLevel).toUpperCase();
 
-    const dueText = byId("due-text");
-    if (dueText) {
-        dueText.textContent = loading
-            ? `Đang tải từ vựng ${level}…`
-            : count > 0
-              ? `${level} · ${count} từ đến hạn`
-              : "Chưa có từ đến hạn";
-        dueText.classList.toggle("has-due", !loading && count > 0);
-    }
-    const dueActions = byId("due-actions");
-    if (dueActions) dueActions.classList.toggle("hidden", loading || count === 0);
-
     const dueStart = byId<HTMLButtonElement>("due-start");
-    if (dueStart) dueStart.disabled = loading || count === 0;
+    if (dueStart) {
+        dueStart.disabled = loading || count === 0;
+        dueStart.textContent = loading ? "Đang tải…" : count ? `Ôn ${count} từ đến hạn →` : "Chưa có từ đến hạn";
+    }
 
     const dueFlashcard = byId<HTMLButtonElement>("due-flashcard");
     if (dueFlashcard) dueFlashcard.disabled = loading || count === 0;

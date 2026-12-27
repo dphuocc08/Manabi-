@@ -34,20 +34,109 @@
     <!-- Header -->
     <header class="lib-site-header sticky top-0 z-30">
         <div class="lib-shell lib-header-top">
-            <button type="button" data-app-action="home" class="lib-brand text-left group">
+            <button type="button" data-app-action="home" aria-label="Manabi" class="lib-brand text-left group">
                 <span class="lib-stamp" aria-hidden="true">学</span>
-                <span class="lib-brand-name" lang="ja">学び</span>
-                <span id="header-level-pill" class="lib-level-chip">N3</span>
+                <span class="lib-brand-name">Manabi</span>
             </button>
 
-            <div class="lib-header-actions">
-                <button id="header-streak-pill" type="button" data-jump-section="study-streak-section"
-                    title="Chuỗi ngày học liên tiếp"
-                    class="lib-streak-pill">
-                    <span aria-hidden="true">🔥</span>
-                    <span id="header-streak-count">0 ngày</span>
-                </button>
+            <nav id="header-nav" aria-label="Điều hướng thư viện" class="lib-subnav">
+                <div class="lib-subnav-inner">
+                    <div class="lib-subnav-primary">
+                        <button id="nav-btn-home" type="button" data-app-action="home" class="lib-nav-link is-active">
+                            Trang chủ
+                        </button>
+                        <button id="nav-btn-progress" type="button" class="lib-nav-link" aria-controls="progress-screen">
+                            Tiến độ
+                        </button>
+                    </div>
 
+                    <div class="lib-subnav-tools">
+                        <button id="nav-btn-search" aria-haspopup="dialog" type="button" class="lib-nav-link">
+                            <span>Tra từ</span>
+                        </button>
+
+                        <div id="nav-review-menu-wrap" class="lib-review-menu-wrap">
+                            <button id="nav-review-menu-btn" type="button"
+                                class="lib-nav-link lib-review-trigger"
+                                aria-expanded="false"
+                                aria-controls="nav-review-menu-panel">
+                                <span>Ôn tập</span>
+                                <span id="nav-review-badge" class="hidden lib-nav-badge" aria-hidden="true">0</span>
+                                <svg class="lib-review-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4"></path>
+                                </svg>
+                            </button>
+
+                            <div id="nav-review-menu-panel" class="lib-review-panel" role="region" aria-label="Công cụ ôn tập">
+                                <button id="nav-btn-flashcard" type="button" class="lib-nav-link lib-review-item">
+                                    <span>Flashcard</span>
+                                </button>
+                                <button id="nav-btn-random" type="button" class="lib-nav-link lib-review-item">
+                                    <span>Ôn nhanh</span>
+                                </button>
+                                <button type="button" id="due-flashcard" class="lib-nav-link lib-review-item" disabled>Lật thẻ từ đến hạn</button>
+                                <section id="study-hub" class="lib-review-sheet" aria-label="Công cụ ôn tập theo cấp độ">
+                                    <!-- Row 1: Mistake Bank -->
+                                    <div id="mistake-banner-card" class="lib-tool-row">
+                                        <button id="mistake-banner-view-btn" type="button" class="lib-tool-row-head">
+                                            <span class="lib-tool-row-title">Sổ tay từ sai</span>
+                                            <span class="lib-tool-row-end">
+                                                <span id="mistake-banner-count" class="lib-tool-row-count">0 từ (N3)</span>
+                                                <span class="lib-tool-row-arrow" aria-hidden="true">→</span>
+                                            </span>
+                                        </button>
+                                        <p id="mistake-banner-desc" class="sr-only">Tự động lưu các từ làm sai để bạn ôn dứt điểm.</p>
+                                        <div id="mistake-banner-actions" class="lib-row-actions hidden">
+                                            <button id="mistake-banner-start-btn" type="button" class="lib-btn-rust" disabled>Ôn ngay</button>
+                                            <button id="mistake-banner-flashcard-btn" type="button" class="lib-btn-text" disabled>Lật thẻ</button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Row 2: Saved Vocabulary -->
+                                    <div id="saved-vocab-row" class="lib-tool-row">
+                                        <button type="button" id="saved-vocab-open" class="lib-tool-row-head">
+                                            <span class="lib-tool-row-title">Từ đã lưu</span>
+                                            <span class="lib-tool-row-end">
+                                                <span id="saved-vocab-count" class="lib-tool-row-count">0 từ (N3)</span>
+                                                <span class="lib-tool-row-arrow" aria-hidden="true">→</span>
+                                            </span>
+                                        </button>
+                                        <div id="saved-vocab-actions" class="lib-row-actions hidden">
+                                            <button type="button" id="saved-vocab-home-start" class="lib-btn-primary" disabled>Ôn từ đã lưu</button>
+                                            <button type="button" id="saved-vocab-flashcard" class="lib-btn-text" disabled>Lật thẻ</button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Row 3: Level Quick Test -->
+                                    <details id="mini-test-card" class="lib-tool-row lib-test-details">
+                                        <summary class="lib-tool-row-head lib-test-summary">
+                                            <span id="mini-test-title" class="lib-tool-row-title">Kiểm tra N3</span>
+                                            <span class="lib-tool-row-end">
+                                                <span class="lib-test-chevron" aria-hidden="true">▾</span>
+                                            </span>
+                                        </summary>
+                                        <div class="lib-test-body">
+                                            <p id="test-note" class="lib-test-note"></p>
+                                            <div class="lib-row-actions">
+                                                <button type="button" id="test-start" class="lib-btn-outline">Làm bài 10 phút</button>
+                                                <button type="button" id="mini-random-flashcard" class="lib-btn-text">20 thẻ nhanh</button>
+                                            </div>
+                                        </div>
+                                    </details>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="lib-header-actions">
+                <button id="header-chat" type="button" aria-label="Mở chat" aria-expanded="false">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linejoin="round" d="M8 19 3 22V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3Z"/>
+                        <path stroke-linecap="round" d="M8 10h8M8 14h5"/>
+                    </svg>
+                </button>
                 <button id="theme-toggle-btn" type="button" role="switch" aria-checked="false"
                     title="Chuyển sang chế độ tối"
                     aria-label="Chuyển chế độ sáng / tối"
@@ -81,56 +170,6 @@
             </div>
         </div>
 
-        <!-- Secondary Library Navigation Bar -->
-        <nav id="header-nav" aria-label="Điều hướng thư viện" class="lib-subnav">
-            <div class="lib-shell lib-subnav-inner">
-                <div class="lib-subnav-primary">
-                    <button id="nav-btn-home" type="button" data-app-action="home" class="lib-nav-link is-active">
-                        Trang chủ
-                    </button>
-                    <button id="nav-btn-progress" type="button" class="lib-nav-link" aria-controls="progress-screen">
-                        Tiến độ
-                    </button>
-                </div>
-
-                <div class="lib-subnav-tools">
-                    <button id="nav-btn-search" type="button" class="lib-nav-link">
-                        <span class="lib-nav-ico" aria-hidden="true">🔍</span>
-                        <span>Tra từ</span>
-                    </button>
-
-                    <div id="nav-review-menu-wrap" class="lib-review-menu-wrap">
-                        <button id="nav-review-menu-btn" type="button"
-                            class="lib-nav-link lib-review-trigger"
-                            aria-expanded="false"
-                            aria-controls="nav-review-menu-panel"
-                            aria-haspopup="true">
-                            <span>Ôn tập</span>
-                            <span id="nav-review-badge" class="hidden lib-nav-badge" aria-hidden="true">0</span>
-                            <svg class="lib-review-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4"></path>
-                            </svg>
-                        </button>
-
-                        <div id="nav-review-menu-panel" class="lib-review-panel" role="region" aria-label="Công cụ ôn tập">
-                            <button id="nav-btn-flashcard" type="button" class="lib-nav-link lib-review-item">
-                                <span aria-hidden="true">🃏</span>
-                                <span>Flashcard</span>
-                            </button>
-                            <button id="nav-btn-random" type="button" class="lib-nav-link is-rust lib-review-item">
-                                <span aria-hidden="true">⚡</span>
-                                <span>Ôn nhanh</span>
-                            </button>
-                            <button id="nav-btn-mistakes" type="button" data-app-action="open-mistakes" class="lib-nav-link lib-review-item">
-                                <span aria-hidden="true">📕</span>
-                                <span>Sổ tay</span>
-                                <span id="header-mistake-count" class="hidden lib-nav-badge">0</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </nav>
     </header>
 
     <!-- Main Container -->
@@ -148,253 +187,140 @@
         <!-- Screen 1: Home / Thư viện tiếng Nhật -->
         <section id="selection-screen" class="animate-fade-in">
             <div id="ngoc-library" aria-label="Trang chủ thư viện 学び">
-                <!-- Cover: Title + Active Lesson Hero + Mount Fuji Photo -->
                 <div class="lib-cover">
-                    <div class="lib-intro">
-                        <div class="lib-intro-head">
-                            <p class="lib-folio" lang="ja">日本語の図書室</p>
-                            <h1 class="lib-title">Thư viện <br>tiếng Nhật</h1>
-                            <p class="lib-subtitle">Minna no Nihongo &amp; Mimi Kara Oboeru</p>
-                        </div>
-
-                        <!-- Continue Learning CTA (Real Saved Progress) -->
-                        <div id="continue-learning-card">
-                            <div class="lib-resume-card is-status" role="status" aria-live="polite">
-                                <p class="lib-resume-status-text">⏳ Đang tải bài học...</p>
-                            </div>
-                        </div>
-
-                        <!-- Live Level Mastery Summary -->
-                        <p id="lib-progress-summary" class="lib-progress-note">Đang tải dữ liệu...</p>
-                    </div>
-
-                    <figure class="lib-figure">
-                        <img src="images/fuji-cover.jpg" alt="Núi Phú Sĩ lúc chạng vạng" loading="eager" decoding="async" />
+                    <figure class="lib-figure" aria-hidden="true">
+                        <img src="images/fuji-cover.jpg" alt="" loading="eager" decoding="async" />
                     </figure>
-                </div>
-
-                <!-- Home Content Grid: 2:1 on >=1024px, 1 column below -->
-                <div class="lib-home-grid">
-                    <div class="lib-home-main">
-                        <!-- Compact Level Switcher (N5 / N4 / N3) -->
-                        <section id="lib-shelf" class="lib-level-strip lib-home-section" aria-labelledby="shelf-heading">
-                            <div class="lib-level-strip-left">
-                                <span id="shelf-heading" class="lib-strip-label">Cấp độ</span>
-                                <div id="level-switcher" class="lib-level-pills" role="group" aria-label="Chọn cấp độ JLPT">
-                                    <!-- Dynamically rendered by src/home-view.ts -->
-                                </div>
-                            </div>
-                            <button type="button" data-jump-section="lib-contents" class="lib-shelf-toc-link">
-                                <span>Mục lục</span>
-                                <span aria-hidden="true">↓</span>
-                            </button>
-                        </section>
-
-                        <!-- Catalog of Selected Level -->
-                        <section id="lib-contents" class="lib-catalog lib-home-section" aria-labelledby="catalog-heading">
-                            <div class="lib-sectitle">
-                                <h2 id="catalog-heading">Mục lục N3</h2>
-                                <small id="catalog-count">Đang tải...</small>
-                            </div>
-
-                            <!-- Subject Tabs (Từ vựng / Ngữ pháp) -->
-                            <div id="n3-subject-tabs" class="lib-subjects" role="tablist" aria-label="Nội dung N3">
-                                <button type="button" role="tab" id="n3-tab-vocab" aria-controls="lib-vocab-panel" aria-selected="true" tabindex="0">
-                                    Từ vựng
-                                </button>
-                                <button type="button" role="tab" id="n3-tab-grammar" aria-controls="lib-grammar-panel" aria-selected="false" tabindex="-1">
-                                    Ngữ pháp
-                                </button>
-                            </div>
-
-                            <!-- Vocabulary Tab Panel: Search -> Compact Mode Picker -> Units -->
-                            <div id="lib-vocab-panel" role="tabpanel" aria-labelledby="n3-tab-vocab">
-                                <div class="lib-study-tools">
-                                    <!-- Global Vocabulary Search (N5 - N4 - N3) -->
-                                    <div class="lib-search-box">
-                                        <div class="relative flex items-center">
-                                            <span class="absolute left-3 text-xs pointer-events-none opacity-65" aria-hidden="true">🔍</span>
-                                            <input id="global-search-input" type="search" autocomplete="off"
-                                                placeholder="Tra nhanh từ vựng toàn kho N5–N4–N3 (Kanji, Hiragana, nghĩa Việt)..."
-                                                class="lib-search-input" />
-                                            <button id="global-search-clear" type="button"
-                                                title="Xóa từ khóa"
-                                                aria-label="Xóa từ khóa tìm kiếm"
-                                                class="hidden absolute right-2 w-7 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center text-xs font-bold transition">
-                                                ✕
-                                            </button>
-                                        </div>
-
-                                        <div id="global-search-panel" class="hidden mt-3 pt-3 border-t border-slate-200 space-y-2.5 animate-fade-in">
-                                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                                <span id="global-search-status" class="text-xs font-medium text-slate-500"></span>
-                                                <div id="global-search-filters" class="flex items-center gap-1.5"></div>
-                                            </div>
-                                            <div id="global-search-results" class="space-y-2 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1"></div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Compact Single-Line Collapsible Study Mode Picker -->
-                                    <details id="study-mode-details" class="lib-mode-details">
-                                        <summary id="study-mode-summary" class="lib-mode-summary">
-                                            <span class="lib-mode-summary-label">Chế độ</span>
-                                            <span class="lib-mode-summary-value">
-                                                <strong id="study-mode-current-label">Luyện từ vựng (2 Bước)</strong>
-                                                <span class="lib-mode-chevron" aria-hidden="true">▾</span>
-                                            </span>
-                                        </summary>
-                                        <div class="lib-mode-menu" role="group" aria-label="Chọn chế độ làm bài">
-                                            <button id="mode-btn-two_step" type="button"
-                                                class="lib-mode-btn is-selected" aria-pressed="true">
-                                                <div class="lib-mode-btn-head">
-                                                    <span class="lib-mode-title">Luyện từ vựng (2 Bước)</span>
-                                                    <span id="mode-badge-two_step" class="lib-mode-pill">Đang chọn</span>
-                                                </div>
-                                                <p class="lib-mode-desc">Nhìn Kanji → chọn Hiragana → gõ nghĩa tiếng Việt.</p>
-                                            </button>
-
-                                            <button id="mode-btn-context_fill" type="button"
-                                                class="lib-mode-btn" aria-pressed="false">
-                                                <div class="lib-mode-btn-head">
-                                                    <span class="lib-mode-title">Điền từ theo ngữ cảnh</span>
-                                                    <span id="mode-badge-context_fill" class="hidden lib-mode-pill">Đang chọn</span>
-                                                </div>
-                                                <p class="lib-mode-desc">Đọc câu ví dụ có chỗ trống + gợi ý → chọn từ đúng.</p>
-                                            </button>
-
-                                            <button id="mode-btn-listen_meaning" type="button"
-                                                class="lib-mode-btn" aria-pressed="false">
-                                                <div class="lib-mode-btn-head">
-                                                    <span class="lib-mode-title">Nghe và chọn nghĩa</span>
-                                                    <span id="mode-badge-listen_meaning" class="hidden lib-mode-pill">Đang chọn</span>
-                                                </div>
-                                                <p class="lib-mode-desc">Nghe phát âm tiếng Nhật (thường / chậm) → chọn nghĩa.</p>
-                                            </button>
-                                        </div>
-                                    </details>
-                                </div>
-
-                                <!-- Units Catalog (Real Units & Batches) -->
-                                <div id="units-container" class="lib-units-list">
-                                    <!-- Dynamically injected by src/home-view.ts -->
-                                </div>
-                            </div>
-
-                            <!-- Grammar Tab Panel (N5, N4, N3) -->
-                            <div id="lib-grammar-panel" class="hidden" role="tabpanel" aria-labelledby="n3-tab-grammar" hidden>
-                                <div class="lib-grammar-layout">
-                                    <div class="lib-grammar-sidebar">
-                                        <div id="grammar-lesson-nav" class="lib-lesson-nav" aria-label="Chọn bài ngữ pháp">
-                                            <!-- Dynamically rendered by src/grammar-view.ts -->
-                                        </div>
-                                    </div>
-                                    <article id="grammar-lesson-body" class="lib-grammar-lesson" aria-label="Nội dung bài ngữ pháp">
-                                        <!-- Dynamically rendered by src/grammar-view.ts -->
-                                    </article>
-                                </div>
-                            </div>
-                        </section>
+                    <div id="continue-learning-card" aria-live="polite">
+                        <p class="lib-resume-status-text">Đang tải bài học…</p>
                     </div>
-
-                    <aside class="lib-home-aside" aria-label="Hôm nay và công cụ ôn tập">
-                        <!-- Unified Today Block: Daily Goal + Streak + Due Reviews -->
-                        <section id="study-streak-section" class="lib-aside-card lib-today-card study-streak lib-home-section" aria-labelledby="streak-heading">
-                            <div class="lib-today-head">
-                                <h2 id="streak-heading">Hôm nay</h2>
-                                <span class="lib-today-streak" title="Chuỗi ngày học liên tiếp">
-                                    <span aria-hidden="true">🔥</span>
-                                    <strong id="streak-current">–</strong>
-                                </span>
-                            </div>
-
-                            <div class="lib-today-goal">
-                                <p id="streak-note" class="study-goal-note" role="status"></p>
-                                <div class="study-goal-track" aria-hidden="true">
-                                    <div id="daily-goal-fill" class="study-goal-fill" style="width: 0%"></div>
-                                </div>
-                            </div>
-
-                            <details class="lib-today-details">
-                                <summary class="lib-today-details-summary">
-                                    <span>Mục tiêu, kỷ lục &amp; 7 ngày</span>
-                                    <span class="lib-today-chevron" aria-hidden="true">▾</span>
-                                </summary>
-                                <div class="lib-today-details-body">
-                                    <div class="lib-today-best">
-                                        <span>Kỷ lục chuỗi ngày</span>
-                                        <strong id="streak-best">–</strong>
-                                    </div>
-                                    <div class="study-goal-row">
-                                        <span class="study-goal-label">Mục tiêu (lượt/ngày):</span>
-                                        <div id="daily-goal-options" class="study-goal-chips" role="group" aria-label="Chọn mục tiêu từ mỗi ngày"></div>
-                                    </div>
-                                    <div id="streak-week-strip" class="streak-week-strip" aria-label="Lịch sử học 7 ngày gần nhất"></div>
-                                </div>
-                            </details>
-
-                            <div class="lib-today-due">
-                                <p id="due-text" class="lib-due-text">Đang tải từ đến hạn…</p>
-                                <div id="due-actions" class="lib-row-actions hidden">
-                                    <button type="button" id="due-start" class="lib-btn-primary" disabled>Ôn từ đến hạn</button>
-                                    <button type="button" id="due-flashcard" class="lib-btn-text" disabled>Lật thẻ</button>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Compact Review Tool Rows: Mistake Bank -> Saved Vocab -> Quick Test -->
-                        <section id="study-hub" class="lib-aside-card lib-review-sheet lib-home-section" aria-label="Công cụ ôn tập theo cấp độ">
-                            <!-- Row 1: Mistake Bank -->
-                            <div id="mistake-banner-card" class="lib-tool-row">
-                                <button id="mistake-banner-view-btn" type="button" class="lib-tool-row-head">
-                                    <span class="lib-tool-row-title">Sổ tay từ sai</span>
-                                    <span class="lib-tool-row-end">
-                                        <span id="mistake-banner-count" class="lib-tool-row-count">0 từ (N3)</span>
-                                        <span class="lib-tool-row-arrow" aria-hidden="true">→</span>
-                                    </span>
-                                </button>
-                                <p id="mistake-banner-desc" class="sr-only">Tự động lưu các từ làm sai để bạn ôn dứt điểm.</p>
-                                <div id="mistake-banner-actions" class="lib-row-actions hidden">
-                                    <button id="mistake-banner-start-btn" type="button" class="lib-btn-rust" disabled>Ôn ngay</button>
-                                    <button id="mistake-banner-flashcard-btn" type="button" class="lib-btn-text" disabled>Lật thẻ</button>
-                                </div>
-                            </div>
-
-                            <!-- Row 2: Saved Vocabulary -->
-                            <div id="saved-vocab-row" class="lib-tool-row">
-                                <button type="button" id="saved-vocab-open" class="lib-tool-row-head">
-                                    <span class="lib-tool-row-title">Từ đã lưu</span>
-                                    <span class="lib-tool-row-end">
-                                        <span id="saved-vocab-count" class="lib-tool-row-count">0 từ (N3)</span>
-                                        <span class="lib-tool-row-arrow" aria-hidden="true">→</span>
-                                    </span>
-                                </button>
-                                <div id="saved-vocab-actions" class="lib-row-actions hidden">
-                                    <button type="button" id="saved-vocab-home-start" class="lib-btn-primary" disabled>Ôn từ đã lưu</button>
-                                    <button type="button" id="saved-vocab-flashcard" class="lib-btn-text" disabled>Lật thẻ</button>
-                                </div>
-                            </div>
-
-                            <!-- Row 3: Level Quick Test -->
-                            <details id="mini-test-card" class="lib-tool-row lib-test-details">
-                                <summary class="lib-tool-row-head lib-test-summary">
-                                    <span id="mini-test-title" class="lib-tool-row-title">Kiểm tra N3</span>
-                                    <span class="lib-tool-row-end">
-                                        <span class="lib-test-chevron" aria-hidden="true">▾</span>
-                                    </span>
-                                </summary>
-                                <div class="lib-test-body">
-                                    <p id="test-note" class="lib-test-note"></p>
-                                    <div class="lib-row-actions">
-                                        <button type="button" id="test-start" class="lib-btn-outline">Làm bài 10 phút</button>
-                                        <button type="button" id="mini-random-flashcard" class="lib-btn-text">20 thẻ nhanh</button>
-                                    </div>
-                                </div>
-                            </details>
-                        </section>
-                    </aside>
                 </div>
+                <section class="daily-line" aria-label="Hôm nay">
+                    <details class="lib-today-details">
+                        <summary class="lib-today-details-summary">
+                            <span id="streak-note" role="status">Hôm nay</span>
+                            <span class="study-goal-track" aria-hidden="true">
+                                <span id="daily-goal-fill" class="study-goal-fill"></span>
+                            </span>
+                            <span class="lib-today-chevron" aria-hidden="true">▾</span>
+                        </summary>
+                        <div class="lib-today-details-body">
+                            <p id="lib-progress-summary"></p>
+                            <div class="lib-today-best">Chuỗi hiện tại <strong id="header-streak-count"></strong></div>
+                            <div class="lib-today-best">
+                                <span>Kỷ lục chuỗi ngày</span>
+                                <strong id="streak-best">–</strong>
+                            </div>
+                            <div class="study-goal-row">
+                                <span class="study-goal-label">Mục tiêu (lượt/ngày):</span>
+                                <div id="daily-goal-options" class="study-goal-chips" role="group" aria-label="Chọn mục tiêu từ mỗi ngày"></div>
+                            </div>
+                            <div id="streak-week-strip" class="streak-week-strip" aria-label="Lịch sử học 7 ngày gần nhất"></div>
+                        </div>
+                    </details>
+                    <button type="button" id="due-start" disabled>Chưa có từ đến hạn</button>
+                </section>
+
+                <section id="lib-contents" aria-labelledby="catalog-heading">
+                    <div class="lesson-heading">
+                        <h2 id="catalog-heading">Bài học N3</h2>
+                        <div id="level-switcher" role="group" aria-label="Chọn cấp độ JLPT"></div>
+                    </div>
+                    <div class="lesson-subjects">
+                        <!-- Subject Tabs (Từ vựng / Ngữ pháp) -->
+                        <div id="n3-subject-tabs" class="lib-subjects" role="tablist" aria-label="Nội dung N3">
+                            <button type="button" role="tab" id="n3-tab-vocab" aria-controls="lib-vocab-panel" aria-selected="true" tabindex="0">
+                                Từ vựng
+                            </button>
+                            <button type="button" role="tab" id="n3-tab-grammar" aria-controls="lib-grammar-panel" aria-selected="false" tabindex="-1">
+                                Ngữ pháp
+                            </button>
+                        </div>
+                        <small id="catalog-count"></small>
+                    </div>
+                    <div id="lib-vocab-panel" role="tabpanel" aria-labelledby="n3-tab-vocab">
+                        <div id="units-container" class="lib-units-list"></div>
+                    </div>
+                    <div id="lib-grammar-panel" class="hidden" role="tabpanel" aria-labelledby="n3-tab-grammar" hidden>
+                        <div class="lib-grammar-layout">
+                            <div class="lib-grammar-sidebar">
+                                <div id="grammar-lesson-nav" class="lib-lesson-nav" aria-label="Chọn bài ngữ pháp">
+                                    <!-- Dynamically rendered by src/grammar-view.ts -->
+                                </div>
+                            </div>
+                            <article id="grammar-lesson-body" class="lib-grammar-lesson" aria-label="Nội dung bài ngữ pháp">
+                                <!-- Dynamically rendered by src/grammar-view.ts -->
+                            </article>
+                        </div>
+                    </div>
+                </section>
             </div>
         </section>
+
+        <dialog id="search-dialog" class="study-dialog" aria-labelledby="search-heading">
+            <form method="dialog" class="lesson-heading mb-3">
+                <h2 id="search-heading">Tra từ</h2>
+                <button class="lib-btn-outline">Đóng</button>
+            </form>
+            <div class="lib-search-box">
+                <div class="relative flex items-center">
+                    <span class="absolute left-3 text-xs pointer-events-none opacity-65" aria-hidden="true">🔍</span>
+                    <input id="global-search-input" type="search" aria-label="Từ cần tra" autofocus autocomplete="off"
+                        placeholder="Tra nhanh từ vựng toàn kho N5–N4–N3 (Kanji, Hiragana, nghĩa Việt)..."
+                        class="lib-search-input" />
+                    <button id="global-search-clear" type="button"
+                        title="Xóa từ khóa"
+                        aria-label="Xóa từ khóa tìm kiếm"
+                        class="hidden absolute right-2 w-7 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center text-xs font-bold transition">
+                        ✕
+                    </button>
+                </div>
+
+                <div id="global-search-panel" class="hidden mt-3 pt-3 border-t border-slate-200 space-y-2.5 animate-fade-in">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span id="global-search-status" class="text-xs font-medium text-slate-500"></span>
+                        <div id="global-search-filters" class="flex items-center gap-1.5"></div>
+                    </div>
+                    <div id="global-search-results" class="space-y-2 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1"></div>
+                </div>
+            </div>
+        </dialog>
+
+        <dialog id="mode-dialog" class="study-dialog" aria-labelledby="mode-heading">
+            <form method="dialog" class="lesson-heading mb-3">
+                <h2 id="mode-heading">Chế độ luyện từ vựng</h2>
+                <button class="lib-btn-outline">Đóng</button>
+            </form>
+            <p class="mb-3">Áp dụng cho các lượt học mới. Bài đang học giữ nguyên chế độ cũ.</p>
+            <div class="lib-mode-menu" role="group" aria-label="Chọn chế độ làm bài">
+                <button id="mode-btn-two_step" type="button"
+                    class="lib-mode-btn is-selected" aria-pressed="true">
+                    <div class="lib-mode-btn-head">
+                        <span class="lib-mode-title">Luyện từ vựng (2 Bước)</span>
+                        <span id="mode-badge-two_step" class="lib-mode-pill">Đang chọn</span>
+                    </div>
+                    <p class="lib-mode-desc">Nhìn Kanji → chọn Hiragana → gõ nghĩa tiếng Việt.</p>
+                </button>
+
+                <button id="mode-btn-context_fill" type="button"
+                    class="lib-mode-btn" aria-pressed="false">
+                    <div class="lib-mode-btn-head">
+                        <span class="lib-mode-title">Điền từ theo ngữ cảnh</span>
+                        <span id="mode-badge-context_fill" class="hidden lib-mode-pill">Đang chọn</span>
+                    </div>
+                    <p class="lib-mode-desc">Đọc câu ví dụ có chỗ trống + gợi ý → chọn từ đúng.</p>
+                </button>
+
+                <button id="mode-btn-listen_meaning" type="button"
+                    class="lib-mode-btn" aria-pressed="false">
+                    <div class="lib-mode-btn-head">
+                        <span class="lib-mode-title">Nghe và chọn nghĩa</span>
+                        <span id="mode-badge-listen_meaning" class="hidden lib-mode-pill">Đang chọn</span>
+                    </div>
+                    <p class="lib-mode-desc">Nghe phát âm tiếng Nhật (thường / chậm) → chọn nghĩa.</p>
+                </button>
+            </div>
+        </dialog>
 
         <section id="progress-screen" class="hidden" aria-labelledby="progress-title">
             <div class="progress-hero">
@@ -1117,7 +1043,7 @@
                 <div class="md:col-span-5 space-y-3">
                     <div class="flex items-center space-x-2.5">
                         <span class="lib-stamp is-sm" aria-hidden="true">学</span>
-                        <span class="lib-brand-name text-base sm:text-lg" lang="ja">学び</span>
+                        <span class="lib-brand-name text-base sm:text-lg">Manabi</span>
                         <span class="lib-level-chip">
                             JLPT N5 – N3
                         </span>
