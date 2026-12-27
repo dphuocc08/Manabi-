@@ -1909,10 +1909,6 @@ html.dark .lib-grammar-feedback.is-correct {
     }
 
     /* Mobile library navigation */
-    .lib-desktop-only {
-        display: none;
-    }
-
     .lib-subnav-inner {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1943,10 +1939,6 @@ html.dark .lib-grammar-feedback.is-correct {
         font-weight: 600;
         white-space: nowrap;
         text-align: center;
-    }
-
-    .lib-subnav-inner > .lib-subnav-primary > .lib-nav-link.lib-desktop-only {
-        display: none;
     }
 
     .lib-review-menu-wrap {
