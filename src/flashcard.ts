@@ -38,7 +38,11 @@ const deck = {
     autoSpeak: false,
     completed: false,
     busy: false,
-    lastRating: null as { receipt: ReviewReceipt; index: number; removedMistake: boolean } | null,
+    lastRating: null as {
+        receipt: ReviewReceipt;
+        index: number;
+        removedMistake: { addedMastery: boolean } | null;
+    } | null,
     meta: {
         title: "",
         subtitle: "",
@@ -633,10 +637,12 @@ function countStudyActivity(id: number): void {
     Storage.recordStudyActivity(1);
 }
 
-function clearRememberedMistake(id: number): boolean {
-    if (!deck.meta.isMistakeDeck || !Storage.isWrongId(id)) return false;
+function clearRememberedMistake(id: number): { addedMastery: boolean } | null {
+    if (!deck.meta.isMistakeDeck || !Storage.isWrongId(id)) return null;
+    const addedMastery = !Storage.getMasteredIds().includes(id);
+    if (addedMastery) Storage.addMasteredId(id);
     Storage.removeWrongId(id);
-    return true;
+    return { addedMastery };
 }
 
 function markPractice(isKnown: boolean): void {
@@ -646,8 +652,7 @@ function markPractice(isKnown: boolean): void {
     deck.lastRating = null;
     deck.grades.set(item.id, isKnown ? "known" : "again");
     if (isKnown) {
-        Storage.addMasteredId(item.id);
-        clearRememberedMistake(item.id);
+        if (!clearRememberedMistake(item.id)) Storage.addMasteredId(item.id);
     } else {
         Storage.addWrongId(item.id);
     }
@@ -687,7 +692,7 @@ export async function markCard(rating: Grade): Promise<void> {
         return;
     }
     const remembered = rating === Rating.Good || rating === Rating.Easy;
-    const removedMistake = remembered && clearRememberedMistake(item.id);
+    const removedMistake = remembered ? clearRememberedMistake(item.id) : null;
     deck.lastRating = { receipt, index: deck.index, removedMistake };
     countStudyActivity(item.id);
     deck.grades.set(item.id, rating === Rating.Again ? "again" : "known");
@@ -715,8 +720,12 @@ export async function undoLastRating(): Promise<void> {
         showRatingError("Lịch ôn đã thay đổi ở phiên khác.");
         return;
     }
-    if (removedMistake) Storage.addWrongId(deck.items[index].id);
-    deck.grades.delete(deck.items[index].id);
+    const id = deck.items[index].id;
+    if (removedMistake) {
+        Storage.addWrongId(id);
+        if (removedMistake.addedMastery) Storage.removeMasteredId(id);
+    }
+    deck.grades.delete(id);
     deck.completed = false;
     deck.index = index;
     deck.flipped = true;

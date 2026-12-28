@@ -477,16 +477,19 @@ try {
     await cdp.eval(s3, `
         document.getElementById("cards-dialog").close();
         localStorage.setItem("mimi_n3_wrong_vocab_ids", "[3,4]");
+        localStorage.setItem("mimi_n3_mastered_ids", "[4]");
         document.getElementById("mistake-banner-view-btn").click();
         document.getElementById("mistake-page-flashcard-btn").click();
     `);
     const wrongIds = () => cdp!.eval<number[]>(s3, 'JSON.parse(localStorage.getItem("mimi_n3_wrong_vocab_ids"))');
+    const masteredIds = () => cdp!.eval<number[]>(s3, 'JSON.parse(localStorage.getItem("mimi_n3_mastered_ids"))');
     const rate = (grade: number) => cdp!.eval(s3, `document.querySelector('[data-fc-rating="${grade}"]').click()`);
     const waitForNext = () => waitFor(() => cdp!.eval(s3, 'document.getElementById("fc-counter").textContent === "Thẻ 2 / 2"'), "Chuyển thẻ từ sai");
     await cdp.eval(s3, 'document.getElementById("fc-card").click()');
     await rate(3);
     await waitForNext();
     assert.deepEqual(await wrongIds(), [4], "Nhớ bỏ từ khỏi sổ tay từ sai");
+    assert.deepEqual(await masteredIds(), [4, 3], "Từ gỡ khỏi sổ vẫn được tính là đã học");
     await cdp.eval(s3, 'document.getElementById("fc-undo-btn").focus()');
     assert.equal(await cdp.eval(s3, "document.activeElement.id"), "fc-undo-btn");
     const space = { key: " ", code: "Space", windowsVirtualKeyCode: 32 };
@@ -496,10 +499,12 @@ try {
     await cdp.send("Input.dispatchKeyEvent", { ...space, type: "keyUp" }, s3);
     await waitFor(() => cdp!.eval(s3, 'document.getElementById("fc-counter").textContent === "Thẻ 1 / 2"'), "Hoàn tác từ sai");
     assert.deepEqual((await wrongIds()).sort(), [3, 4]);
+    assert.deepEqual(await masteredIds(), [4], "Hoàn tác giữ nguyên trạng thái đã thuộc trước đó");
     assert.equal(await cdp.eval(s3, 'localStorage.getItem("mimi_fsrs:n3:3")'), null);
     await rate(4);
     await waitForNext();
     assert.deepEqual(await wrongIds(), [4], "Dễ bỏ từ khỏi sổ tay từ sai");
+    assert.deepEqual(await masteredIds(), [4, 3]);
     await cdp.eval(s3, 'document.getElementById("fc-card").click()');
     await rate(1);
     await waitFor(() => cdp!.eval(s3, '!!document.querySelector("[data-fc-retry-again]")'), "Luyện lại thẻ Quên");
