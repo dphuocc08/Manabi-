@@ -435,12 +435,14 @@ try {
             1: { due: Date.now(), stage: 1 },
             2: { due: Date.now() + 86400000, stage: 2 }
         }));
+        document.getElementById("nav-cards").focus();
         document.getElementById("nav-cards").click();
     `);
     assert.equal(await cdp.eval(s2, 'document.getElementById("due-flashcard").textContent'), "Ôn tập đến hạn (1)");
     await cdp.eval(s2, 'document.getElementById("due-flashcard").click()');
     assert.equal(await cdp.eval(s2, 'document.querySelector("[data-fc-rating]").getClientRects().length'), 0);
-    await cdp.eval(s2, 'document.getElementById("fc-card").click()');
+    assert.equal(await cdp.eval(s2, "document.activeElement.id"), "fc-card");
+    await cdp.eval(s2, 'document.dispatchEvent(new KeyboardEvent("keydown", { key: " " }))');
     assert.equal(await cdp.eval(s2, 'localStorage.getItem("mimi_fsrs:n3:1")'), null);
     assert.equal(await cdp.eval(s2, `Array.from(document.querySelectorAll("[data-fc-delay]"))
         .filter(el => el.getClientRects().length && el.textContent.trim()).length`), 4);

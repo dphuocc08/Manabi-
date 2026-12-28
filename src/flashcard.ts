@@ -138,6 +138,7 @@ export function openDeck(
 
     showScreen("flashcard-screen");
     transitionToCard("is-enter-rise", null);
+    byId("fc-card")?.focus({ preventScroll: true });
 
     if (deck.autoSpeak) {
         speakCurrentWord(false);
