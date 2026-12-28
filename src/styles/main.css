@@ -3125,11 +3125,27 @@ html.dark .fc-tally-chip.is-known {
 .fc-card {
     position: relative;
     z-index: 2;
-    perspective: 1200px;
-    -webkit-perspective: 1200px;
-    cursor: pointer;
+    touch-action: pan-y pinch-zoom;
+    cursor: grab;
+    -webkit-user-select: none;
     user-select: none;
 }
+
+.fc-card:active { cursor: grabbing; }
+.fc-card[data-swipe]::after {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    color: #fff;
+    pointer-events: none;
+}
+.fc-card[data-swipe="known"]::after { content: "✓ Đã thuộc"; background: #23634c; }
+.fc-card[data-swipe="again"]::after { content: "↻ Cần ôn lại"; background: var(--lib-rust-bg); }
 
 .fc-card:focus-visible {
     outline: none;
@@ -3143,18 +3159,6 @@ html.dark .fc-tally-chip.is-known {
     position: relative;
     display: grid;
     min-height: 315px;
-    transform-style: preserve-3d;
-    -webkit-transform-style: preserve-3d;
-    transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
-}
-
-.fc-card.no-flip-anim .fc-card-inner {
-    transition: none !important;
-}
-
-.fc-card.is-flipped .fc-card-inner {
-    transform: rotateY(180deg);
 }
 
 .fc-face,
@@ -3173,8 +3177,6 @@ html.dark .fc-tally-chip.is-known {
     flex-direction: column;
     justify-content: space-between;
     gap: 14px;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
     transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
@@ -3182,22 +3184,36 @@ html.dark .fc-tally-chip.is-known {
     border-color: var(--lib-rust);
 }
 
-.fc-face-front {
-    transform: rotateY(0deg) translateZ(1px);
-}
-
 .fc-face-back {
-    transform: rotateY(180deg) translateZ(1px);
     background-color: var(--lib-paper);
     border-color: var(--lib-pine);
 }
 
-.fc-card:not(.is-flipped) .fc-face-back {
+/* Keep both grid cells sized, but paint resting text without any 3D scaling. */
+.fc-face[aria-hidden="true"] {
+    visibility: hidden;
     pointer-events: none;
 }
 
-.fc-card.is-flipped .fc-face-front {
-    pointer-events: none;
+@media (prefers-reduced-motion: no-preference) {
+    .fc-card.is-turning .fc-face-front { --fc-edge: 90deg; }
+    .fc-card.is-turning .fc-face-back { --fc-edge: -90deg; }
+    .fc-card.is-turning .fc-face[aria-hidden="true"] {
+        animation: fcFold 180ms ease-in;
+    }
+    .fc-card.is-turning .fc-face[aria-hidden="false"] {
+        animation: fcUnfold 220ms ease-out 180ms backwards;
+    }
+}
+
+@keyframes fcFold {
+    from { visibility: visible; transform: perspective(1200px) rotateY(0deg); }
+    to { visibility: hidden; transform: perspective(1200px) rotateY(var(--fc-edge)); }
+}
+
+@keyframes fcUnfold {
+    from { visibility: hidden; transform: perspective(1200px) rotateY(var(--fc-edge)); }
+    to { visibility: visible; transform: perspective(1200px) rotateY(0deg); }
 }
 
 /* Outgoing Ghost Card & Incoming Card Choreography */
@@ -3287,7 +3303,7 @@ html.dark .fc-tally-chip.is-known {
 @keyframes fcGhostExitKnown {
     0% {
         opacity: 1;
-        transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+        transform: var(--fc-release, none);
     }
     100% {
         opacity: 0;
@@ -3298,7 +3314,7 @@ html.dark .fc-tally-chip.is-known {
 @keyframes fcGhostExitAgain {
     0% {
         opacity: 1;
-        transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+        transform: var(--fc-release, none);
     }
     100% {
         opacity: 0;
@@ -3402,9 +3418,6 @@ html.dark .fc-tally-chip.is-known {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .fc-card-inner {
-        transition-duration: 0.01ms;
-    }
     .fc-card.is-enter-next,
     .fc-card.is-enter-prev,
     .fc-card.is-enter-rise,

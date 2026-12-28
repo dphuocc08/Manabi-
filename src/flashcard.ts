@@ -251,13 +251,12 @@ function spawnOutgoingGhost(exitKind: string | null): void {
         existingGhosts[0].remove();
     }
 
-    const rect = activeFace.getBoundingClientRect();
     const ghost = document.createElement("div");
     ghost.className = `fc-card-ghost is-exit-${exitKind}${deck.flipped ? " is-back-surface" : ""}`;
     ghost.setAttribute("aria-hidden", "true");
-    if (rect.height > 0) {
-        ghost.style.minHeight = `${Math.round(rect.height)}px`;
-    }
+    ghost.style.minHeight = `${activeFace.offsetHeight}px`;
+    // Start the exit at the release point instead of jumping back to the centre.
+    if (cardBtn.style.transform) ghost.style.setProperty("--fc-release", cardBtn.style.transform);
 
     const clonedContent = activeFace.cloneNode(true) as HTMLElement;
     clonedContent.removeAttribute("id");
@@ -288,14 +287,12 @@ function transitionToCard(enterClass: string | null, exitKind: string | null): v
     }
     const cardBtn = byId("fc-card");
     if (cardBtn) {
-        cardBtn.classList.add("no-flip-anim");
-        cardBtn.classList.remove("is-flipped", ...ENTER_CLASSES);
+        cardBtn.classList.remove("is-turning", "is-flipped", ...ENTER_CLASSES);
     }
     renderDeck();
     syncStackDepth();
     if (cardBtn) {
         void cardBtn.offsetWidth;
-        cardBtn.classList.remove("no-flip-anim");
         if (enterClass && !deck.completed) {
             cardBtn.classList.add(enterClass);
         }
@@ -412,7 +409,7 @@ function renderActiveCard(): void {
                 <div class="fc-word-main jp-text" lang="ja">${escapeHtml(item.word)}</div>
                 ${frontReadingHtml}
             </div>
-            <p class="fc-flip-hint">Chạm vào thẻ hoặc nhấn <kbd>Space</kbd> để lật xem nghĩa &amp; ví dụ</p>
+            <p class="fc-flip-hint">← Cần ôn lại · Chạm để lật · Đã thuộc →</p>
         `;
     }
 
@@ -464,7 +461,7 @@ function renderActiveCard(): void {
                 ${exampleHtml}
                 ${noteHtml}
             </div>
-            <p class="fc-flip-hint">Nhấn <kbd>1</kbd> Cần ôn lại · <kbd>2</kbd> Đã thuộc · Chạm thẻ để lật lại</p>
+            <p class="fc-flip-hint">← Vuốt trái để ôn lại · Vuốt phải nếu đã thuộc →</p>
         `;
     }
 }
@@ -537,7 +534,8 @@ export function flipCard(): void {
     if (deck.completed || deck.items.length === 0) return;
     const cardBtn = byId("fc-card");
     if (cardBtn) {
-        cardBtn.classList.remove("no-flip-anim", ...ENTER_CLASSES);
+        cardBtn.classList.remove(...ENTER_CLASSES);
+        cardBtn.classList.add("is-turning");
     }
     deck.flipped = !deck.flipped;
     syncFlipState();
@@ -659,6 +657,78 @@ export function closeFlashcard(): void {
     }
 }
 
+function setupCardSwipe(card: HTMLElement): void {
+    let start: { id: number; x: number; y: number; threshold: number; item: VocabItem } | null = null;
+    let moved = false;
+    let returning: Animation | undefined;
+
+    function canGrade(dx: number, dy: number, threshold: number): boolean {
+        return Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.3;
+    }
+
+    card.addEventListener("pointerdown", (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        moved = false;
+        const item = getCurrentItem();
+        if (!item || deck.completed || (event.target as Element).closest("[data-fc-noflip]")) return;
+        returning?.cancel();
+        start = {
+            id: event.pointerId, x: event.clientX, y: event.clientY, item,
+            threshold: Math.min(100, Math.max(46, card.offsetWidth * 0.18))
+        };
+        card.setPointerCapture(event.pointerId);
+    });
+
+    function finish(event?: PointerEvent): void {
+        if (!start || (event && start.id !== event.pointerId)) return;
+        const { id, item, x, y, threshold } = start;
+        start = null;
+        if (card.hasPointerCapture(id)) card.releasePointerCapture(id);
+        const dx = event ? event.clientX - x : 0;
+        const dy = event ? event.clientY - y : 0;
+        const released = card.style.transform;
+        const grade = event?.type === "pointerup" && item === getCurrentItem() &&
+            card.getClientRects().length > 0 && canGrade(dx, dy, threshold);
+        if (grade) {
+            moved = true;
+            markCard(dx > 0);
+        } else if (released && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            returning = card.animate([{ transform: released }, { transform: "none" }], {
+                duration: 160, easing: "ease-out"
+            });
+        }
+        card.style.removeProperty("transform");
+        delete card.dataset.swipe;
+    }
+
+    card.addEventListener("pointermove", (event) => {
+        if (!start || start.id !== event.pointerId) return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        if (!moved) {
+            if (Math.hypot(dx, dy) < 9) return;
+            moved = true;
+            if (Math.abs(dx) <= Math.abs(dy) * 1.3) return finish();
+            card.classList.remove(...ENTER_CLASSES, "is-turning");
+        }
+        const offset = Math.sign(dx) * Math.min(Math.abs(dx), card.offsetWidth * 0.55);
+        card.style.transform = `translateX(${offset}px) rotate(${offset / card.offsetWidth * 10}deg)`;
+        if (canGrade(dx, dy, start.threshold)) {
+            card.dataset.swipe = dx > 0 ? "known" : "again";
+        } else {
+            delete card.dataset.swipe;
+        }
+    });
+    card.addEventListener("pointerup", finish);
+    card.addEventListener("pointercancel", finish);
+    card.addEventListener("lostpointercapture", finish);
+    window.addEventListener("blur", () => finish());
+    // Browsers can dispatch a click after pointerup, even after a drag.
+    card.addEventListener("click", (event) => {
+        if (moved && event.detail > 0) event.stopPropagation();
+    });
+}
+
 export function setupFlashcardListeners(callbacks: {
     onBackHome: () => void;
     onStartBatchQuiz: (unitId: string, part: string) => void;
@@ -670,6 +740,8 @@ export function setupFlashcardListeners(callbacks: {
 
     const screen = byId("flashcard-screen");
     if (!screen) return;
+    const card = byId("fc-card");
+    if (card) setupCardSwipe(card);
 
     screen.addEventListener("animationend", (event) => {
         const target = event.target as HTMLElement | null;

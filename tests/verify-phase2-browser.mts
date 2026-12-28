@@ -743,6 +743,66 @@ try {
     assert.equal(reloadedB, "B");
     console.log("  ✓ Mở lại trang: phiên đăng nhập của Tài khoản B tự khôi phục chính xác");
 
+    await waitFor(() => cdp!.eval(ds, `!document.getElementById("nav-btn-flashcard").disabled &&
+        !!document.querySelector("#units-container .lesson-row")`), "Bộ thẻ đã tải");
+    await cdp.eval(ds, `document.getElementById("nav-cards").click();
+        document.getElementById("nav-btn-flashcard").click()`);
+
+    async function cardState() {
+        return cdp!.eval(ds, `(async () => {
+            const card = document.getElementById("fc-card");
+            await Promise.all(card.getAnimations({subtree:true}).map(a => a.finished));
+            const face = card.querySelector('.fc-face[aria-hidden="false"]');
+            const flat = [card, face.parentElement, face].every(el => getComputedStyle(el).transform === "none");
+            const count = id => Number(document.getElementById(id).textContent.split(":").pop());
+            return [face.id, flat, count("fc-tally-known"), count("fc-tally-again"),
+                document.getElementById("fc-counter").textContent];
+        })()`);
+    }
+    async function gesture(dx: number, touch = false, cancel = false, dy = 0) {
+        const { x, y } = await cdp!.eval(ds, `(() => {
+            const card = document.getElementById("fc-card");
+            card.scrollIntoView({block:"center", behavior:"instant"});
+            const r = card.getBoundingClientRect();
+            return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)};
+        })()`);
+        if (touch) {
+            await cdp!.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]}, ds);
+            await cdp!.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [{x: x + dx, y: y + dy}]}, ds);
+            await cdp!.send("Input.dispatchTouchEvent", {type: cancel ? "touchCancel" : "touchEnd", touchPoints: []}, ds);
+        } else {
+            await cdp!.send("Input.dispatchMouseEvent", {type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1}, ds);
+            if (dx) await cdp!.send("Input.dispatchMouseEvent", {type: "mouseMoved", x: x + dx, y, buttons: 1}, ds);
+            await cdp!.send("Input.dispatchMouseEvent", {type: "mouseReleased", x: x + dx, y, button: "left", clickCount: 1}, ds);
+        }
+        return cardState();
+    }
+    const front = ["fc-face-front", true, 0, 0, "Thẻ 1 / 20"];
+    assert.deepEqual(await cardState(), front);
+    assert.deepEqual(await gesture(24), front, "Kéo ngắn không lật hoặc chấm");
+    const back = ["fc-face-back", true, 0, 0, "Thẻ 1 / 20"];
+    assert.deepEqual(await gesture(0), back);
+    assert.deepEqual(await gesture(0), front);
+    assert.deepEqual(await gesture(0), back);
+    const second = ["fc-face-front", true, 1, 0, "Thẻ 2 / 20"];
+    assert.deepEqual(await gesture(150), second, "Kéo phải từ mặt sau chỉ chấm một lần");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {width: 390, height: 844, deviceScaleFactor: 2, mobile: true}, ds);
+    await cdp.send("Emulation.setTouchEmulationEnabled", {enabled: true}, ds);
+    assert.deepEqual(await gesture(-105, true, true), second, "Hủy vuốt giữ nguyên thẻ");
+    const third = ["fc-face-front", true, 1, 1, "Thẻ 3 / 20"];
+    assert.deepEqual(await gesture(-105, true), third);
+    assert.deepEqual(await gesture(10, true, false, -115), third, "Cuộn dọc không chấm thẻ");
+    // Let kinetic scrolling settle before the next touch lands on the card.
+    let lastScroll = -1;
+    await waitFor(async () => {
+        const current = await cdp!.eval<number>(ds, "window.scrollY");
+        const stable = current === lastScroll;
+        lastScroll = current;
+        return stable;
+    }, "Cuộn dọc đã dừng");
+    assert.deepEqual(await gesture(105, true), ["fc-face-front", true, 2, 1, "Thẻ 4 / 20"]);
+    console.log("  ✓ Hai mặt thẻ đứng yên không bị biến đổi, kéo chuột phải đã thuộc, vuốt trái cần ôn");
+
     console.log("\nHoàn tất kiểm thử E2E Trình duyệt (Điện thoại + Máy tính) Giai đoạn 2!");
 } finally {
     cdp?.close();
