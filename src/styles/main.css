@@ -3605,8 +3605,26 @@ html.dark .fc-tally-chip.is-known {
 .fc-grade-actions.hidden { display: none; }
 .fc-grade-btn small { display: block; font-size: 11px; margin-top: 3px; }
 .fc-grade-btn:disabled { opacity: .5; cursor: not-allowed; }
-@media (max-width: 480px) {
-    #fc-rating-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#fc-rating-actions span::before {
+    content: "";
+    display: inline-block;
+    width: .72em;
+    height: .72em;
+    margin-right: .32em;
+    border-radius: 50%;
+    background: var(--rating-color);
+    box-shadow: 0 0 0 1px #ffffff55;
+}
+
+#fc-rating-actions .is-again { --rating-color: #ff6565; }
+#fc-rating-actions .is-hard { --rating-color: #ffad41; }
+#fc-rating-actions .is-known { --rating-color: #73d88d; }
+#fc-rating-actions .is-easy { --rating-color: #79c9ff; }
+
+@media (max-width: 540px) {
+    #fc-rating-actions { gap: 5px; }
+    #fc-rating-actions .fc-grade-btn { padding: 10px 2px; }
+    #fc-rating-actions kbd { display: none; }
 }
 
 .fc-grade-btn {
