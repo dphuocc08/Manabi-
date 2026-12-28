@@ -35,9 +35,18 @@ function restoreCard(entry: Entry | null): Card | null {
     return { ...rest, due: new Date(due), last_review: last_review === undefined ? undefined : new Date(last_review) };
 }
 
-export function readCard(item: VocabKey) {
+function reviewDue(item: VocabKey, entry: Entry | null, legacy?: ReturnType<typeof getReviewSchedule>) {
+    // Keep the old due date until the first real FSRS rating, without inventing a review log.
+    return entry?.card.due ?? (legacy ?? getReviewSchedule())[String(item.id)]?.due;
+}
+
+export function readCard(item: VocabKey, now = new Date()) {
     const entry = readEntry(fsrsStorageKey(item.level, item.id));
-    return { card: restoreCard(entry), reviewId: entry?.reviews.at(-1)?.id ?? null };
+    return {
+        card: restoreCard(entry),
+        reviewId: entry?.reviews.at(-1)?.id ?? null,
+        canRate: canReview(reviewDue(item, entry), now)
+    };
 }
 
 export function getDueFlashcards(
@@ -52,8 +61,7 @@ export function getDueFlashcards(
         seen.add(key);
         try {
             const entry = readEntry(key);
-            // Use the old due date until the first real FSRS rating. Do not infer a review log.
-            const due = entry?.card.due ?? legacy[String(item.id)]?.due;
+            const due = reviewDue(item, entry, legacy);
             if (due > now.getTime()) nextDue = Math.min(nextDue, due);
             return due === undefined ? [] : [{ item, due, state: entry?.card.state }];
         } catch {
@@ -79,10 +87,9 @@ export async function saveRating(
         if (userId !== getActiveUserId()) return null;
         const previous = readEntry(key);
         if ((previous?.reviews.at(-1)?.id ?? null) !== expectedReviewId) return null;
-        const card = restoreCard(previous);
-        if (!canReview(card, now)) return null;
+        if (!canReview(reviewDue(item, previous), now)) return null;
 
-        const result = reviewCard(card, now, rating);
+        const result = reviewCard(restoreCard(previous), now, rating);
         const id = crypto.randomUUID();
         const entry: Entry = {
             version: 1,

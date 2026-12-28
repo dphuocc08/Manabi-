@@ -10,13 +10,13 @@ export function reviewCard(card: Card | null, now: Date, rating: Grade) {
     return scheduler.next(card ?? createEmptyCard(now), now, rating);
 }
 
-export function canReview(card: Card | null, now: Date): boolean {
-    return !card || card.due <= now;
+export function canReview(due: number | undefined, now: Date): boolean {
+    return due === undefined || due <= now.getTime();
 }
 
 export function dueQueue<T>(entries: { item: T; due: number; state?: State }[], now: Date): T[] {
     return entries
-        .filter(entry => entry.due <= now.getTime())
+        .filter(entry => canReview(entry.due, now))
         .sort((a, b) =>
             Number(b.state === State.Relearning) - Number(a.state === State.Relearning) ||
             a.due - b.due

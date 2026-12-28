@@ -11,7 +11,7 @@ import {
 } from "./state";
 import * as Storage from "./storage";
 import { Rating, type Grade } from "ts-fsrs";
-import { canReview, previewRatings } from "./fsrs";
+import { previewRatings } from "./fsrs";
 import { getDueFlashcards, readCard, saveRating, undoRating, type ReviewReceipt } from "./fsrs-storage";
 import type { VocabItem } from "./types";
 
@@ -400,9 +400,8 @@ function renderRatings(): void {
     if (note) note.textContent = "";
     if (!deck.flipped) return;
     try {
-        const { card } = readCard(item);
         const now = new Date();
-        const canRate = canReview(card, now);
+        const { card, canRate } = readCard(item, now);
         const options = previewRatings(card, now);
         actions.querySelectorAll<HTMLButtonElement>("[data-fc-rating]").forEach(button => {
             const rating = Number(button.dataset.fcRating) as Grade;

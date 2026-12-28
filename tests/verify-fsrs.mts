@@ -48,6 +48,16 @@ try {
         assert.equal(storage.getItem("mimi_review_schedule"), legacy);
     }
     assert.equal(await api.saveRating(a, null, null, Rating.Manual), null);
+    const future = { ...a, id: 2 };
+    assert.equal(api.readCard(future).canRate, false);
+    assert.equal(api.readCard({ ...a, id: 3 }).canRate, true);
+    assert.equal(await api.saveRating(future, null, null, Rating.Good), null);
+    assert.equal(api.readCard(future).card, null);
+    assert.equal(storage.getItem("mimi_review_schedule"), legacy);
+    const atDue = new Date(Date.now() + 100);
+    assert.equal(api.readCard(future, atDue).canRate, true);
+    assert.ok(await api.saveRating(future, null, null, Rating.Good, atDue));
+    assert.equal(api.readCard(future).card.reps, 1);
     const save = () => api.saveRating(a, null, null, Rating.Easy);
     const [first, duplicate] = await Promise.all([save(), save()]);
     assert.ok(first);
