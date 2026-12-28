@@ -430,6 +430,11 @@ try {
     );
     // A single due card in this isolated Chrome profile, with the HTTP server still stopped.
     const key = "mimi_fsrs:n3:1";
+    const activityCount = () => cdp!.eval<number>(s2, `
+        Object.values(JSON.parse(localStorage.getItem("mimi_daily_study_log") || "{}"))
+            .reduce((total, value) => total + value, 0)
+    `);
+    const initialActivity = await activityCount();
     await cdp.eval(s2, `
         localStorage.setItem("mimi_review_schedule", JSON.stringify({
             1: { due: Date.now(), stage: 1 },
@@ -454,11 +459,13 @@ try {
     await waitFor(() => cdp!.eval(s2, '!document.getElementById("fc-complete-wrap").classList.contains("hidden")'), "Hoàn thành ôn đến hạn");
     const entry = await cdp.eval<string>(s2, `localStorage.getItem("${key}")`);
     assert.equal(JSON.parse(entry).reviews.length, 1);
+    assert.equal(await activityCount(), initialActivity + 1, "Chấm FSRS ghi nhận một lượt học");
     await cdp.eval(s2, 'document.getElementById("fc-undo-btn").click()');
     await waitFor(() => cdp!.eval(s2, `localStorage.getItem("${key}") === null`), "Hoàn tác thẻ cuối");
     await cdp.eval(s2, `document.dispatchEvent(new KeyboardEvent("keydown", { key: "4" }))`);
     const saved = await waitFor(() => cdp!.eval<string>(s2, `localStorage.getItem("${key}")`), "Chấm lại bằng phím 4");
     assert.equal(JSON.parse(saved).reviews[0].rating, 4);
+    assert.equal(await activityCount(), initialActivity + 1, "Hoàn tác rồi chấm lại không tính trùng");
     const { targetId: tab3 } = await cdp.send("Target.createTarget", { url: "about:blank" });
     const { sessionId: s3 } = await cdp.send("Target.attachToTarget", { targetId: tab3, flatten: true });
     await cdp.send("Page.navigate", { url: APP_URL }, s3);

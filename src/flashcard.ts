@@ -624,6 +624,12 @@ function advanceOrFinish(exitKind?: string, enterClass?: string): void {
     }
 }
 
+function countStudyActivity(id: number): void {
+    if (deck.countedActivity.has(id)) return;
+    deck.countedActivity.add(id);
+    Storage.recordStudyActivity(1);
+}
+
 function markPracticeSwipe(isKnown: boolean): void {
     const item = getCurrentItem();
     if (!item || deck.completed) return;
@@ -641,11 +647,7 @@ function markPracticeSwipe(isKnown: boolean): void {
         Storage.scheduleReview(item.id, false);
     }
 
-    if (!deck.countedActivity.has(item.id)) {
-        deck.countedActivity.add(item.id);
-        Storage.recordStudyActivity(1);
-    }
-
+    countStudyActivity(item.id);
     advanceOrFinish(isKnown ? "known" : "again", "is-enter-rise");
 }
 
@@ -676,6 +678,7 @@ export async function markCard(rating: Grade): Promise<void> {
         return;
     }
     deck.lastRating = { receipt, index: deck.index };
+    countStudyActivity(item.id);
     deck.grades.set(item.id, rating === Rating.Again ? "again" : "known");
     advanceOrFinish(rating === Rating.Again ? "again" : "known", "is-enter-rise");
 }
