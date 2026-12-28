@@ -647,11 +647,13 @@ function markPractice(isKnown: boolean): void {
     deck.grades.set(item.id, isKnown ? "known" : "again");
     if (isKnown) {
         Storage.addMasteredId(item.id);
-        Storage.scheduleReview(item.id, true);
         clearRememberedMistake(item.id);
     } else {
         Storage.addWrongId(item.id);
-        Storage.scheduleReview(item.id, false);
+    }
+    const legacyReview = Storage.getReviewSchedule()[String(item.id)];
+    if (!legacyReview || legacyReview.due <= Date.now()) {
+        Storage.scheduleReview(item.id, isKnown);
     }
 
     countStudyActivity(item.id);

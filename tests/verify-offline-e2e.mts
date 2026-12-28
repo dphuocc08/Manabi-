@@ -517,6 +517,22 @@ try {
     assert.deepEqual(await wrongIds(), []);
     assert.equal(await cdp.eval(s3, `localStorage.getItem("${retryKey}")`), beforeRetry);
     console.log("  ✓ Hoạt động học, từ sai, Space trên nút hoàn tác, luyện lại giữ lịch FSRS");
+
+    // The word has a future legacy review and has never been rated with FSRS.
+    const futureLegacy = { 2: { due: Date.now() + 86400000, stage: 2 } };
+    await cdp.eval(s3, `
+        localStorage.setItem("mimi_review_schedule", ${JSON.stringify(JSON.stringify(futureLegacy))});
+        localStorage.setItem("mimi_n3_wrong_vocab_ids", "[2]");
+        document.getElementById("mistake-banner-view-btn").click();
+        document.getElementById("mistake-page-flashcard-btn").click();
+        document.getElementById("fc-card").click();
+        document.querySelector("[data-fc-action=mark-again]").click();
+    `);
+    assert.deepEqual(await cdp.eval(s3, 'JSON.parse(localStorage.getItem("mimi_review_schedule"))'), futureLegacy,
+        "Luyện tự do không dời lịch ôn cũ về hôm nay");
+    assert.equal(await cdp.eval(s3, 'localStorage.getItem("mimi_fsrs:n3:2")'), null);
+    await cdp.eval(s3, 'document.getElementById("nav-cards").click()');
+    assert.equal(await cdp.eval(s3, 'document.getElementById("due-flashcard").textContent'), "Ôn tập đến hạn (0)");
     console.log("\nHoàn tất kiểm thử E2E Offline & Upgrade Giai đoạn 1!");
 } finally {
     cdp?.close();
