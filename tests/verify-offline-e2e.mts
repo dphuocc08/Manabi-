@@ -474,6 +474,25 @@ try {
     await cdp.eval(s3, 'document.getElementById("nav-cards").click()');
     assert.equal(await cdp.eval(s3, 'document.getElementById("due-flashcard").textContent'), "Ôn tập đến hạn (0)");
     console.log("  ✓ FSRS offline: lọc hạn, lật, chấm một lần, hoàn tác, phím tắt và mở lại");
+    await cdp.eval(s3, `
+        document.getElementById("cards-dialog").close();
+        localStorage.setItem("mimi_n3_wrong_vocab_ids", "[3,4]");
+        document.getElementById("mistake-banner-view-btn").click();
+        document.getElementById("mistake-page-flashcard-btn").click();
+    `);
+    const wrongIds = () => cdp!.eval<number[]>(s3, 'JSON.parse(localStorage.getItem("mimi_n3_wrong_vocab_ids"))');
+    const rate = (grade: number) => cdp!.eval(s3, `document.querySelector('[data-fc-rating="${grade}"]').click()`);
+    const waitForNext = () => waitFor(() => cdp!.eval(s3, 'document.getElementById("fc-counter").textContent === "Thẻ 2 / 2"'), "Chuyển thẻ từ sai");
+    await cdp.eval(s3, 'document.getElementById("fc-card").click()');
+    await rate(3);
+    await waitForNext();
+    assert.deepEqual(await wrongIds(), [4], "Nhớ bỏ từ khỏi sổ tay từ sai");
+    await cdp.eval(s3, 'document.getElementById("fc-undo-btn").click()');
+    await waitFor(() => cdp!.eval(s3, 'document.getElementById("fc-counter").textContent === "Thẻ 1 / 2"'), "Hoàn tác từ sai");
+    assert.deepEqual((await wrongIds()).sort(), [3, 4]);
+    await rate(4);
+    await waitForNext();
+    assert.deepEqual(await wrongIds(), [4], "Dễ bỏ từ khỏi sổ tay từ sai");
     console.log("\nHoàn tất kiểm thử E2E Offline & Upgrade Giai đoạn 1!");
 } finally {
     cdp?.close();

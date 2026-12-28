@@ -38,7 +38,7 @@ const deck = {
     autoSpeak: false,
     completed: false,
     busy: false,
-    lastRating: null as { receipt: ReviewReceipt; index: number } | null,
+    lastRating: null as { receipt: ReviewReceipt; index: number; removedMistake: boolean } | null,
     meta: {
         title: "",
         subtitle: "",
@@ -630,6 +630,12 @@ function countStudyActivity(id: number): void {
     Storage.recordStudyActivity(1);
 }
 
+function clearRememberedMistake(id: number): boolean {
+    if (!deck.meta.isMistakeDeck || !Storage.isWrongId(id)) return false;
+    Storage.removeWrongId(id);
+    return true;
+}
+
 function markPracticeSwipe(isKnown: boolean): void {
     const item = getCurrentItem();
     if (!item || deck.completed) return;
@@ -639,9 +645,7 @@ function markPracticeSwipe(isKnown: boolean): void {
     if (isKnown) {
         Storage.addMasteredId(item.id);
         Storage.scheduleReview(item.id, true);
-        if (deck.meta.isMistakeDeck && Storage.isWrongId(item.id)) {
-            Storage.removeWrongId(item.id);
-        }
+        clearRememberedMistake(item.id);
     } else {
         Storage.addWrongId(item.id);
         Storage.scheduleReview(item.id, false);
@@ -677,7 +681,9 @@ export async function markCard(rating: Grade): Promise<void> {
         else renderRatings();
         return;
     }
-    deck.lastRating = { receipt, index: deck.index };
+    const remembered = rating === Rating.Good || rating === Rating.Easy;
+    const removedMistake = remembered && clearRememberedMistake(item.id);
+    deck.lastRating = { receipt, index: deck.index, removedMistake };
     countStudyActivity(item.id);
     deck.grades.set(item.id, rating === Rating.Again ? "again" : "known");
     advanceOrFinish(rating === Rating.Again ? "again" : "known", "is-enter-rise");
@@ -686,7 +692,7 @@ export async function markCard(rating: Grade): Promise<void> {
 export async function undoLastRating(): Promise<void> {
     if (!deck.lastRating || deck.busy) return;
     const session = deck.items;
-    const { receipt, index } = deck.lastRating;
+    const { receipt, index, removedMistake } = deck.lastRating;
     deck.busy = true;
     let undone: boolean;
     try {
@@ -704,6 +710,7 @@ export async function undoLastRating(): Promise<void> {
         showRatingError("Lịch ôn đã thay đổi ở phiên khác.");
         return;
     }
+    if (removedMistake) Storage.addWrongId(deck.items[index].id);
     deck.grades.delete(deck.items[index].id);
     deck.completed = false;
     deck.index = index;
