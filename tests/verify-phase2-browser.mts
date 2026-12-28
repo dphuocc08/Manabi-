@@ -10,6 +10,7 @@
  *      4. Đăng nhập Tài khoản B trên cùng trình duyệt -> không bị hỏi nhập lại dữ liệu Khách,
  *         tiến độ của B tách biệt 100% với A và Khách, tải lại trang vẫn giữ đúng phiên B.
  */
+import { findBrowserBinary } from "./browser-binary.mts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -53,19 +54,6 @@ function makeSessionJwt(sub: string, email: string): string {
         JSON.stringify({ sub, email, role: "authenticated", aud: "authenticated", exp })
     ).toString("base64url");
     return `${header}.${payload}.mock_sig`;
-}
-
-function findBrowserBinary(): string {
-    const candidates = [
-        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-        "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-        "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
-    ];
-    for (const c of candidates) {
-        if (fs.existsSync(c)) return c;
-    }
-    throw new Error("Không tìm thấy Chrome hoặc Edge.");
 }
 
 class CdpConnection {

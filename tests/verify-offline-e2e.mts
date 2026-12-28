@@ -7,6 +7,7 @@
  *     ĐÓNG tab cũ -> MỞ tab mới vào lại đường link -> chuyển bài N5 / N4 / N3 -> làm tiếp quiz
  *     đến hết câu 5/5 và xem màn hình tổng kết kết quả khi offline.
  */
+import { findBrowserBinary } from "./browser-binary.mts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -19,19 +20,6 @@ const root = process.cwd();
 const PORT = 4179;
 const BASE_PATH = getProductionBasePath();
 const APP_URL = `http://127.0.0.1:${PORT}${BASE_PATH}`;
-
-function findBrowserBinary(): string {
-    const candidates = [
-        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-        "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-        "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
-    ];
-    for (const c of candidates) {
-        if (fs.existsSync(c)) return c;
-    }
-    throw new Error("Không tìm thấy Chrome hoặc Edge để chạy kiểm thử E2E.");
-}
 
 class CdpConnection {
     private ws: WebSocket;
