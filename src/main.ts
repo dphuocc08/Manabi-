@@ -194,7 +194,7 @@ async function init(): Promise<void> {
     }
 
     initProgressSync(() => {
-        if (document.getElementById("selection-screen")?.classList.contains("hidden")) return;
+        if (!document.querySelector("#selection-screen:not(.hidden), #library-screen:not(.hidden)")) return;
         HomeView.renderContinueCard();
         HomeView.renderGlobalStats();
         HomeView.renderMistakeBanner();

@@ -396,6 +396,7 @@ export function setActiveNav(id?: string): void {
 export function showScreen(screenId: ScreenId): void {
     const screens: ScreenId[] = [
         "selection-screen",
+        "library-screen",
         "progress-screen",
         "batch-preview-screen",
         "flashcard-screen",
@@ -417,6 +418,7 @@ export function showScreen(screenId: ScreenId): void {
     if (isQuiz) document.querySelector<HTMLDialogElement>("#mobile-sidebar[open]")?.close();
     const active: Partial<Record<ScreenId, string>> = {
         "selection-screen": "nav-btn-home",
+        "library-screen": "nav-" + state.n3SubjectTab,
         "progress-screen": "nav-btn-progress",
         "mistake-bank-screen": "mistake-banner-view-btn",
         "batch-preview-screen": "nav-vocab",

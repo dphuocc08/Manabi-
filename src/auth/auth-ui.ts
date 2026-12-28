@@ -103,6 +103,9 @@ export function openAuthModal(mode: AuthModalMode): void {
 }
 
 function renderHeaderSlot(snap: AuthSnapshot): void {
+    const name = snap.user?.displayName.trim().split(/\s+/).pop() || "bạn";
+    const greeting = byId("home-greeting");
+    if (greeting) greeting.textContent = "Chào " + name + "!";
     const slot = byId("auth-header-slot");
     if (!slot) return;
 
@@ -124,7 +127,7 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
     }
 
     const user = snap.user;
-    const shortName = user.displayName.trim().split(/\s+/).pop() || user.email;
+    const shortName = name;
 
     let syncBadgeHtml = "";
     if (snap.syncStatus.kind === "offline") {
@@ -174,7 +177,7 @@ function renderHeaderSlot(snap: AuthSnapshot): void {
             class="lib-user-btn"
             aria-haspopup="dialog"
             title="Tài khoản: ${escapeHtml(user.displayName)}${user.email ? ` (${escapeHtml(user.email)})` : ""}">
-            <span class="lib-user-name">${escapeHtml(shortName)}</span>
+            <span class="lib-user-name" data-initial="${escapeHtml(Array.from(shortName)[0].toUpperCase())}">${escapeHtml(shortName)}</span>
         </button>
     `;
 }

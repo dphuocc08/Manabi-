@@ -298,19 +298,33 @@ try {
         throw err;
     }
 
-    const offlineShell = await cdp.eval<{ bodyDisplay: string; coverLoaded: boolean }>(
+    const offlineShell = await cdp.eval<{ bodyDisplay: string; coverLoaded: boolean; bambooLoaded: boolean }>(
         s2,
-        `(() => {
-            const img = document.querySelector(".lib-figure img");
+        `(async () => {
+            async function loaded(selector, pseudo = null) {
+                const style = getComputedStyle(document.querySelector(selector), pseudo);
+                const source = style.backgroundImage.match(/url\\("([^"]+)"\\)/)?.[1];
+                if (!source) return false;
+                const img = new Image();
+                img.src = source;
+                await img.decode();
+                return img.complete && img.naturalWidth > 0;
+            }
             return {
                 bodyDisplay: getComputedStyle(document.body).display,
-                coverLoaded: Boolean(img && img.complete && img.naturalWidth > 0)
+                coverLoaded: await loaded(".lib-cover", matchMedia("(max-width: 520px)").matches ? "::before" : null),
+                bambooLoaded: await loaded("#daily-word", "::before")
             };
         })()`
     );
     assert.equal(offlineShell.bodyDisplay, "flex");
     assert.equal(offlineShell.coverLoaded, true);
+    assert.equal(offlineShell.bambooLoaded, true);
     console.log("  ✓ Đóng tab & mở lại đường link khi offline: giao diện Tailwind + ảnh bìa hiển thị đầy đủ");
+
+    assert.equal(await cdp.eval(s2, `document.querySelector("#word-text")?.textContent.length > 0 &&
+        !document.getElementById("library-screen").offsetWidth`), true, "Trang chủ ngoại tuyến có từ của ngày và ẩn thư viện");
+    await cdp.eval(s2, `document.getElementById("nav-vocab").click()`);
 
     // 5. Chuyển cấp độ N5 -> N4 -> N3 khi offline
     for (const [lvl, expectedHeading, expectedSub] of [
@@ -359,6 +373,7 @@ try {
     });
     console.log("  ✓ Học tiếp và các tùy chọn của chặng đang học hoạt động ngoại tuyến");
 
+    await cdp.eval(s2, `document.getElementById("nav-btn-home").click()`);
     // 6. Tiếp tục quiz đang dở (câu 3/5 -> 5/5) khi offline và xem kết quả tổng kết
     await cdp.eval(s2, `document.querySelector('[data-resume-action="resume"]')?.click()`);
     await waitFor(

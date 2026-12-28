@@ -1,10 +1,9 @@
 import { startDictation } from "./dictation";
-import { renderHome, selectN3Tab } from "./home-view";
+import { selectN3Tab } from "./home-view";
 import { getCurrentLevelUnits, setActiveNav, state } from "./state";
 import { UNIT_READINGS } from "./unit-readings";
 
 function showLessons(subject: string): void {
-    if (document.getElementById("selection-screen")?.classList.contains("hidden")) renderHome();
     selectN3Tab(subject);
     const section = document.getElementById("lib-contents");
     section?.focus({ preventScroll: true });

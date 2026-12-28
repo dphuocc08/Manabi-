@@ -174,29 +174,41 @@
             </button>
         </div>
 
-        <!-- Screen 1: Home / Thư viện tiếng Nhật -->
-        <section id="selection-screen" class="animate-fade-in">
-            <div id="ngoc-library" aria-label="Trang chủ thư viện 学び">
-                <div class="lib-cover">
-                    <figure class="lib-figure" aria-hidden="true">
-                        <img src="images/fuji-cover.jpg" alt="" loading="eager" decoding="async" />
-                    </figure>
-                    <div id="continue-learning-card" aria-live="polite">
-                        <p class="lib-resume-status-text">Đang tải bài học…</p>
-                    </div>
+        <section id="selection-screen" class="animate-fade-in" aria-labelledby="home-greeting">
+            <header class="home-intro">
+                <h1 id="home-greeting">Chào bạn!</h1>
+                <p id="home-goal-note" role="status"></p>
+                <div class="home-streak" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 5-5 6-4 11-2-1-2.5-3-2.5-4C1 15 5 22 12 22s11-7 6-14c0 2-1 4-2 4 1-4-2-8-4-10Z"/></svg>
+                    <span><span id="header-streak-count"></span> liên tiếp</span>
                 </div>
-                <section class="daily-line" aria-label="Hôm nay">
+            </header>
+            <div class="lib-cover">
+                <div id="continue-learning-card" aria-live="polite">
+                    <p class="lib-resume-status-text">Đang tải bài học…</p>
+                </div>
+            </div>
+            <div class="home-today">
+                <section aria-labelledby="today-heading">
+                    <h2 id="today-heading">Ôn tập hôm nay</h2>
+                    <button type="button" class="home-review" id="due-start" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></svg>
+                        <span id="due-label">Đang tải…</span>
+                    </button>
+                    <button type="button" class="home-review" id="home-mistakes" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v18l-7-5z"/></svg>
+                        <span id="home-mistake-label">Đang tải…</span>
+                    </button>
                     <details class="lib-today-details">
                         <summary class="lib-today-details-summary">
-                            <span id="streak-note" role="status">Hôm nay</span>
+                            <span>Mục tiêu hôm nay <span class="lib-today-chevron" aria-hidden="true">▾</span></span>
+                            <span id="streak-note"></span>
                             <span class="study-goal-track" aria-hidden="true">
                                 <span id="daily-goal-fill" class="study-goal-fill"></span>
                             </span>
-                            <span class="lib-today-chevron" aria-hidden="true">▾</span>
                         </summary>
                         <div class="lib-today-details-body">
                             <p id="lib-progress-summary"></p>
-                            <div class="lib-today-best">Chuỗi hiện tại <strong id="header-streak-count"></strong></div>
                             <div class="lib-today-best">
                                 <span>Kỷ lục chuỗi ngày</span>
                                 <strong id="streak-best">–</strong>
@@ -205,9 +217,29 @@
                             <div id="streak-week-strip" class="streak-week-strip" aria-label="Lịch sử học 7 ngày gần nhất"></div>
                         </div>
                     </details>
-                    <button type="button" id="due-start" disabled>Chưa có từ đến hạn</button>
                 </section>
+                <section id="daily-word" aria-labelledby="word-heading" hidden>
+                    <div class="word-heading-line">
+                        <h2 id="word-heading">Từ của ngày</h2>
+                        <button id="word-save" type="button" aria-label="Lưu từ của ngày" aria-pressed="false">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v18l-7-5z"/></svg>
+                        </button>
+                    </div>
+                    <div class="word-line">
+                        <strong id="word-text" lang="ja"></strong>
+                        <button id="word-speak" type="button" aria-label="Nghe phát âm">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+                        </button>
+                    </div>
+                    <p id="word-reading" lang="ja"></p>
+                    <p id="word-meaning"></p>
+                    <p id="word-feedback" role="status"></p>
+                </section>
+            </div>
+        </section>
 
+        <section id="library-screen" class="hidden animate-fade-in">
+            <div id="ngoc-library" aria-label="Thư viện bài học">
                 <section tabindex="-1" id="lib-contents" aria-labelledby="catalog-heading">
                     <div class="lesson-heading">
                         <h2 id="catalog-heading">Bài học N3</h2>

@@ -95,12 +95,24 @@ export function renderStreak(): void {
     const currentEl = byId("header-streak-count");
     if (currentEl) currentEl.textContent = `${stats.currentStreak} ngày`;
 
+    const streak = document.querySelector<HTMLElement>(".home-streak");
+    if (streak) streak.hidden = !stats.currentStreak;
+
+    const message = byId("home-goal-note");
+    if (message) {
+        message.textContent = stats.goalMetToday
+            ? "おめでとう！ Bạn đã đạt mục tiêu hôm nay."
+            : stats.todayCount
+                ? "Còn " + (stats.dailyGoal - stats.todayCount) + " lượt nữa là bạn đạt mục tiêu hôm nay."
+                : "Cùng bắt đầu " + stats.dailyGoal + " lượt học hôm nay nhé!";
+    }
+
     const bestEl = byId("streak-best");
     if (bestEl) bestEl.textContent = `${stats.longestStreak} ngày`;
 
     const noteEl = byId("streak-note");
     if (noteEl) {
-        noteEl.textContent = `Hôm nay · ${stats.todayCount}/${stats.dailyGoal} lượt`;
+        noteEl.textContent = `${stats.todayCount} / ${stats.dailyGoal} lượt`;
         noteEl.classList.toggle("is-done", stats.goalMetToday);
     }
 
@@ -139,6 +151,45 @@ export function renderStreak(): void {
     }
 }
 
+function renderDailyWord(vocab: VocabItem[]): void {
+    const panel = byId("daily-word")!;
+    const today = new Date();
+    // March through May is spring. Keep the rotation stable within a local day.
+    const season = Math.floor(((today.getMonth() + 10) % 12) / 3);
+    byId("selection-screen")!.dataset.season = ["spring", "summer", "autumn", "winter"][season];
+    panel.hidden = !vocab.length;
+    if (!vocab.length) return;
+    const item = vocab[Storage.localDay(today) % vocab.length];
+    const save = byId<HTMLButtonElement>("word-save")!;
+    const speak = byId<HTMLButtonElement>("word-speak")!;
+    const feedback = byId("word-feedback")!;
+    const saved = Storage.getSavedVocabIds().includes(item.id);
+    const word = item.word || item.reading;
+    byId("word-text")!.textContent = word;
+    byId("word-text")!.classList.toggle("long-word", Array.from(word).length > 4);
+    byId("word-reading")!.textContent = item.reading === word ? "" : item.reading;
+    byId("word-meaning")!.textContent = item.meaning;
+    feedback.textContent = "";
+    save.setAttribute("aria-pressed", String(saved));
+    save.title = saved ? "Bỏ lưu từ này" : "Lưu từ này";
+    save.onclick = () => {
+        const next = !Storage.getSavedVocabIds().includes(item.id);
+        if (!Storage.setVocabSaved(item.id, next)) {
+            feedback.textContent = "Không thể cập nhật danh sách từ đã lưu.";
+            return;
+        }
+        renderStudyHub();
+        feedback.textContent = next ? "Đã lưu từ này." : "Đã bỏ lưu từ này.";
+    };
+    speak.onclick = () => {
+        feedback.textContent = "";
+        const unavailable = () => { feedback.textContent = "Thiết bị chưa phát được giọng tiếng Nhật."; };
+        Audio.speakSpecific(item.reading || word, {
+            onUnsupported: unavailable, onError: unavailable, onBlocked: unavailable
+        });
+    };
+}
+
 export function renderStudyHub(options?: { loading?: boolean; levelId?: string }): void {
     renderStreak();
 
@@ -150,7 +201,7 @@ export function renderStudyHub(options?: { loading?: boolean; levelId?: string }
     const dueStart = byId<HTMLButtonElement>("due-start");
     if (dueStart) {
         dueStart.disabled = loading || count === 0;
-        dueStart.textContent = loading ? "Đang tải…" : count ? `Ôn ${count} từ đến hạn →` : "Chưa có từ đến hạn";
+        byId("due-label")!.textContent = loading ? "Đang tải…" : count ? `${count} từ đến hạn` : "Chưa có từ đến hạn";
     }
 
     const dueFlashcard = byId<HTMLButtonElement>("due-flashcard");
@@ -161,6 +212,7 @@ export function renderStudyHub(options?: { loading?: boolean; levelId?: string }
 
     const studied = loading ? [] : studiedPool();
     const allLevelVocab = loading ? [] : getCurrentLevelVocab();
+    renderDailyWord(allLevelVocab);
     const hasStudiedPool = studied.length >= 10;
     const canStartTest = !loading && (hasStudiedPool || allLevelVocab.length >= 10);
     const hasActiveExam = Boolean(exam && !exam.done && exam.levelId === state.currentLevel);
@@ -560,7 +612,7 @@ function beginExam(
 
 function refreshStreakClock(): void {
     if (midnightTimer) clearTimeout(midnightTimer);
-    renderStreak();
+    renderStudyHub();
     const midnight = new Date();
     midnight.setHours(24, 0, 0, 0);
     midnightTimer = setTimeout(refreshStreakClock, Math.max(1, midnight.getTime() - Date.now()));

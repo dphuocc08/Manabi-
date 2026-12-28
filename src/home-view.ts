@@ -11,7 +11,6 @@ import {
     getOrderedBatchesForLevel,
     isValidManifestUnit,
     loadLevel,
-    setActiveNav,
     showScreen,
     state
 } from "./state";
@@ -114,13 +113,13 @@ export function renderLoadingState(levelId?: string): void {
 export async function selectLevel(levelId: string): Promise<void> {
     if (!levelId || state.isLoadingLevel) return;
     if (levelId === state.currentLevel && getCurrentLevelUnits().length > 0) {
-        renderHome();
+        refreshSelection();
         return;
     }
     renderLoadingState(levelId);
     try {
         await loadLevel(levelId);
-        renderHome();
+        refreshSelection();
     } catch (err) {
         const msg = err instanceof Error ? err.message : "Không thể tải dữ liệu cấp độ này.";
         renderContinueErrorState(msg);
@@ -137,17 +136,16 @@ export async function selectLevel(levelId: string): Promise<void> {
 
 export async function selectLevelFromHeader(levelId: string): Promise<void> {
     if (!levelId) return;
-    showScreen("selection-screen");
-    if (levelId === state.currentLevel && getCurrentLevelUnits().length > 0) {
-        renderHome();
-        return;
-    }
+    selectN3Tab("vocab");
+    window.scrollTo({ top: 0 });
     await selectLevel(levelId);
 }
 
 export function selectN3Tab(tabName: string): void {
+    const entering = document.getElementById("library-screen")?.classList.contains("hidden");
     state.n3SubjectTab = tabName === "grammar" ? "grammar" : "vocab";
-    setActiveNav("nav-" + state.n3SubjectTab);
+    showScreen("library-screen");
+    if (entering && !state.isLoadingLevel) renderUnitsList();
     renderCatalogPanels();
 }
 
@@ -169,7 +167,7 @@ function setupN3TabKeyboard(): void {
 }
 
 export function jumpToLibrarySection(sectionId: string): void {
-    showScreen("selection-screen");
+    selectN3Tab("vocab");
     renderLevelHeader();
     renderMistakeBanner();
     const el = document.getElementById(sectionId);
@@ -183,6 +181,10 @@ export function focusGlobalSearch(): void {
 
 export function renderHome(): void {
     showScreen("selection-screen");
+    refreshSelection();
+}
+
+function refreshSelection(): void {
     renderLevelHeader();
     renderContinueCard();
     renderGlobalStats();
@@ -191,7 +193,7 @@ export function renderHome(): void {
     renderMistakeBanner();
     renderUnitsList();
     Study.renderStudyHub();
-    renderCatalogPanels();
+    if (!document.getElementById("library-screen")?.classList.contains("hidden")) renderCatalogPanels();
 }
 
 export function renderLevelHeader(): void {
@@ -410,7 +412,7 @@ export function renderContinueCard(): void {
 
     container.innerHTML = `
         <p class="lesson-path">${escapeHtml(path)}</p>
-        <h1>${escapeHtml(title)}</h1>
+        <h2>${escapeHtml(title)}</h2>
         <p class="lesson-meta">${escapeHtml(detail)}</p>
         <button type="button" id="continue-learning-btn" data-resume-action="${action}" class="lib-resume">
             ${label} <span aria-hidden="true">→</span>
@@ -504,6 +506,10 @@ export function renderMistakeBanner(): void {
         countEl.textContent = `${count} từ (${meta.code})`;
         countEl.hidden = count === 0;
     }
+    const mistakes = document.querySelector<HTMLButtonElement>("#home-mistakes");
+    const label = document.getElementById("home-mistake-label");
+    if (mistakes) mistakes.disabled = count === 0;
+    if (label) label.textContent = count ? `${count} từ từng làm sai` : "Chưa có từ làm sai";
     if (startBtn) startBtn.disabled = count === 0;
     if (flashcardBtn) flashcardBtn.disabled = count === 0;
 }
@@ -706,6 +712,7 @@ export function setupHomeViewListeners(callbacks: HomeViewCallbacks): void {
         if (event.key === "Escape") dismissOptions(true);
     });
 
+    document.getElementById("home-mistakes")?.addEventListener("click", () => callbacks.onStartMistakeBankQuiz());
     document.getElementById("mistake-banner-view-btn")?.addEventListener("click", () => callbacks.onOpenMistakeBank());
     document.getElementById("mistake-banner-flashcard-btn")?.addEventListener("click", () => callbacks.onOpenMistakeFlashcard());
     document.getElementById("mistake-banner-start-btn")?.addEventListener("click", () => callbacks.onStartMistakeBankQuiz());

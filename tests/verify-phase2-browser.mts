@@ -491,6 +491,23 @@ try {
         "Tải trang chủ trên máy tính"
     );
 
+    const dashboard = await cdp.eval(ds, `(() => {
+        const el = id => document.getElementById(id);
+        const visible = id => Boolean(el(id).offsetWidth);
+        const word = el("word-text").textContent;
+        const save = el("word-save");
+        const home = visible("daily-word") && !visible("lib-contents");
+        save.click();
+        const saved = save.getAttribute("aria-pressed") === "true" && !el("saved-vocab-count").hidden;
+        save.click();
+        const removed = save.getAttribute("aria-pressed") === "false" && el("saved-vocab-count").hidden;
+        el("nav-vocab").click();
+        const vocab = visible("lib-contents") && !visible("daily-word");
+        el("nav-btn-home").click();
+        return { home, saved, removed, vocab, stable: !!word && word === el("word-text").textContent && visible("daily-word") };
+    })()`);
+    assert.deepEqual(dashboard, { home: true, saved: true, removed: true, vocab: true, stable: true });
+
     const widths = await cdp.eval(ds, `(() => {
         const sidebar = document.getElementById("desktop-sidebar");
         const expanded = sidebar.offsetWidth;
@@ -567,6 +584,7 @@ try {
         `document.getElementById("header-streak-count")?.textContent?.trim() || ""`
     );
     assert.equal(streakBeforeImport, "0 ngày");
+    assert.equal(await cdp.eval(ds, `document.getElementById("home-greeting").textContent`), "Chào Dang!");
 
     await cdp.eval(ds, `document.getElementById("auth-user-menu-btn")?.click()`);
     assert.equal(await cdp.eval(ds, `document.getElementById("account-dialog-name")?.textContent`), "Phuoc Dang");
@@ -637,6 +655,7 @@ try {
     });
     await cdp.eval(ds, `document.getElementById("nav-btn-home").click()`);
 
+    await cdp.eval(ds, `document.getElementById("nav-vocab").click()`);
     // A mở màn hình Quiz đang học rồi bấm Đăng xuất ngay từ header -> phải đóng màn hình Quiz về trang chủ Khách ngay lập tức!
     await cdp.eval(
         ds,
