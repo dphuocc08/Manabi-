@@ -500,6 +500,23 @@ try {
     await rate(4);
     await waitForNext();
     assert.deepEqual(await wrongIds(), [4], "Dễ bỏ từ khỏi sổ tay từ sai");
+    await cdp.eval(s3, 'document.getElementById("fc-card").click()');
+    await rate(1);
+    await waitFor(() => cdp!.eval(s3, '!!document.querySelector("[data-fc-retry-again]")'), "Luyện lại thẻ Quên");
+    const retryKey = "mimi_fsrs:n3:4";
+    const beforeRetry = await cdp.eval<string>(s3, `localStorage.getItem("${retryKey}")`);
+    assert.equal(JSON.parse(beforeRetry).reviews.length, 1);
+    await cdp.eval(s3, `
+        document.querySelector("[data-fc-retry-again]").click();
+        document.getElementById("fc-card").click();
+    `);
+    assert.equal(await cdp.eval(s3, 'document.querySelectorAll("[data-fc-rating]:enabled").length'), 0);
+    assert.equal(await cdp.eval(s3, 'document.querySelector("[data-fc-action=mark-known]")?.getClientRects().length > 0'),
+        true, "Có thể luyện tự do bằng nút khi thẻ chưa đến hạn");
+    await cdp.eval(s3, 'document.querySelector("[data-fc-action=mark-known]").click()');
+    assert.deepEqual(await wrongIds(), []);
+    assert.equal(await cdp.eval(s3, `localStorage.getItem("${retryKey}")`), beforeRetry);
+    console.log("  ✓ Hoạt động học, từ sai, Space trên nút hoàn tác, luyện lại giữ lịch FSRS");
     console.log("\nHoàn tất kiểm thử E2E Offline & Upgrade Giai đoạn 1!");
 } finally {
     cdp?.close();

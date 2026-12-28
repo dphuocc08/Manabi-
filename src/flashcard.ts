@@ -396,6 +396,8 @@ function renderRatings(): void {
     if (!actions || !flip || !item) return;
     actions.classList.toggle("hidden", !deck.flipped);
     flip.classList.toggle("hidden", deck.flipped);
+    const practice = byId("fc-practice-actions");
+    practice?.classList.add("hidden");
     const note = byId("fc-rating-note");
     if (note) note.textContent = "";
     if (!deck.flipped) return;
@@ -403,6 +405,7 @@ function renderRatings(): void {
         const now = new Date();
         const { card, canRate } = readCard(item, now);
         const options = previewRatings(card, now);
+        if (!canRate && !deck.meta.isDueDeck) practice?.classList.remove("hidden");
         actions.querySelectorAll<HTMLButtonElement>("[data-fc-rating]").forEach(button => {
             const rating = Number(button.dataset.fcRating) as Grade;
             const result = options[rating];
@@ -412,7 +415,7 @@ function renderRatings(): void {
         });
         if (note) note.textContent = canRate
             ? "Chọn mức để lưu lịch FSRS."
-            : "Thẻ chưa đến hạn. Bạn vẫn có thể lật và học tự do.";
+            : "Thẻ chưa đến hạn. Luyện tự do giữ nguyên lịch FSRS.";
     } catch {
         actions.querySelectorAll<HTMLButtonElement>("button").forEach(button => button.disabled = true);
         if (note) note.textContent = "Không thể đọc lịch ôn của thẻ này.";
@@ -636,9 +639,9 @@ function clearRememberedMistake(id: number): boolean {
     return true;
 }
 
-function markPracticeSwipe(isKnown: boolean): void {
+function markPractice(isKnown: boolean): void {
     const item = getCurrentItem();
-    if (!item || deck.completed) return;
+    if (!item || deck.completed || deck.busy || deck.meta.isDueDeck) return;
 
     deck.lastRating = null;
     deck.grades.set(item.id, isKnown ? "known" : "again");
@@ -838,7 +841,7 @@ function setupCardSwipe(card: HTMLElement): void {
         if (grade) {
             moved = true;
             if (deck.meta.isDueDeck) void markCard(dx > 0 ? Rating.Good : Rating.Again);
-            else markPracticeSwipe(dx > 0);
+            else markPractice(dx > 0);
         } else if (released && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
             returning = card.animate([{ transform: released }, { transform: "none" }], {
                 duration: 160, easing: "ease-out"
@@ -938,6 +941,9 @@ export function setupFlashcardListeners(callbacks: {
             else if (act === "shuffle") shuffleDeck();
             else if (act === "restart") restartDeck();
             else if (act === "undo") void undoLastRating();
+            else if (act === "mark-again" || act === "mark-known") {
+                if (deck.flipped && !actionBtn.closest(".hidden")) markPractice(act === "mark-known");
+            }
             else if (act === "flip") flipCard();
             else if (act === "prev") prevCard();
             else if (act === "next") nextCard();

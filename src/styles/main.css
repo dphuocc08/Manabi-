@@ -3602,6 +3602,7 @@ html.dark .fc-tally-chip.is-known {
 }
 
 #fc-flip-action { grid-template-columns: 1fr; }
+#fc-practice-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fc-grade-actions.hidden { display: none; }
 .fc-grade-btn small { display: block; font-size: 11px; margin-top: 3px; }
 .fc-grade-btn:disabled { opacity: .5; cursor: not-allowed; }
