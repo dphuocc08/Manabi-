@@ -487,9 +487,16 @@ try {
     await rate(3);
     await waitForNext();
     assert.deepEqual(await wrongIds(), [4], "Nhớ bỏ từ khỏi sổ tay từ sai");
-    await cdp.eval(s3, 'document.getElementById("fc-undo-btn").click()');
+    await cdp.eval(s3, 'document.getElementById("fc-undo-btn").focus()');
+    assert.equal(await cdp.eval(s3, "document.activeElement.id"), "fc-undo-btn");
+    const space = { key: " ", code: "Space", windowsVirtualKeyCode: 32 };
+    await cdp.send("Input.dispatchKeyEvent", { ...space, type: "keyDown" }, s3);
+    assert.equal(await cdp.eval(s3, 'document.getElementById("fc-card").classList.contains("is-flipped")'),
+        false, "Space trên nút hoàn tác không lật thẻ kế tiếp");
+    await cdp.send("Input.dispatchKeyEvent", { ...space, type: "keyUp" }, s3);
     await waitFor(() => cdp!.eval(s3, 'document.getElementById("fc-counter").textContent === "Thẻ 1 / 2"'), "Hoàn tác từ sai");
     assert.deepEqual((await wrongIds()).sort(), [3, 4]);
+    assert.equal(await cdp.eval(s3, 'localStorage.getItem("mimi_fsrs:n3:3")'), null);
     await rate(4);
     await waitForNext();
     assert.deepEqual(await wrongIds(), [4], "Dễ bỏ từ khỏi sổ tay từ sai");

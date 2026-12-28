@@ -958,6 +958,7 @@ export function setupFlashcardListeners(callbacks: {
         if (tag === "INPUT" || tag === "TEXTAREA" || e.altKey || e.ctrlKey || e.metaKey) return;
 
         if (e.key === " ") {
+            if (tag === "BUTTON") return;
             e.preventDefault();
             flipCard();
             return;
