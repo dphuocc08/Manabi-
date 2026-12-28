@@ -40,10 +40,13 @@ export function readCard(item: VocabKey) {
     return { card: restoreCard(entry), reviewId: entry?.reviews.at(-1)?.id ?? null };
 }
 
-export function getDueFlashcards(items: VocabItem[], now = new Date()): VocabItem[] {
+export function getDueFlashcards(
+    items: VocabItem[], now = new Date(), onNextDue?: (delay: number) => void
+): VocabItem[] {
+    let nextDue = Infinity;
     const legacy = getReviewSchedule();
     const seen = new Set<string>();
-    return dueQueue(items.flatMap((item) => {
+    const entries = items.flatMap((item) => {
         const key = fsrsStorageKey(item.level, item.id);
         if (seen.has(key)) return [];
         seen.add(key);
@@ -51,11 +54,14 @@ export function getDueFlashcards(items: VocabItem[], now = new Date()): VocabIte
             const entry = readEntry(key);
             // Use the old due date until the first real FSRS rating. Do not infer a review log.
             const due = entry?.card.due ?? legacy[String(item.id)]?.due;
+            if (due > now.getTime()) nextDue = Math.min(nextDue, due);
             return due === undefined ? [] : [{ item, due, state: entry?.card.state }];
         } catch {
             return [];
         }
-    }), now);
+    });
+    if (Number.isFinite(nextDue)) onNextDue?.(nextDue - now.getTime());
+    return dueQueue(entries, now);
 }
 
 function withCardLock<T>(key: string, callback: () => T): Promise<T> {

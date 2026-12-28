@@ -428,6 +428,43 @@ try {
     console.log(
         `  ✓ Hoàn thành quiz khi offline: Tổng ${summary.total} câu · Đúng ${summary.correct} · Sai ${summary.wrong} (${summary.accuracy})`
     );
+    // A single due card in this isolated Chrome profile, with the HTTP server still stopped.
+    const key = "mimi_fsrs:n3:1";
+    await cdp.eval(s2, `
+        localStorage.setItem("mimi_review_schedule", JSON.stringify({
+            1: { due: Date.now(), stage: 1 },
+            2: { due: Date.now() + 86400000, stage: 2 }
+        }));
+        document.getElementById("nav-cards").click();
+    `);
+    assert.equal(await cdp.eval(s2, 'document.getElementById("due-flashcard").textContent'), "Ôn tập đến hạn (1)");
+    await cdp.eval(s2, 'document.getElementById("due-flashcard").click()');
+    assert.equal(await cdp.eval(s2, 'document.querySelector("[data-fc-rating]").getClientRects().length'), 0);
+    await cdp.eval(s2, 'document.getElementById("fc-card").click()');
+    assert.equal(await cdp.eval(s2, 'localStorage.getItem("mimi_fsrs:n3:1")'), null);
+    assert.equal(await cdp.eval(s2, `Array.from(document.querySelectorAll("[data-fc-delay]"))
+        .filter(el => el.getClientRects().length && el.textContent.trim()).length`), 4);
+    await cdp.eval(s2, `
+        const button = document.querySelector('[data-fc-rating="3"]');
+        button.click();
+        button.click();
+    `);
+    await waitFor(() => cdp!.eval(s2, '!document.getElementById("fc-complete-wrap").classList.contains("hidden")'), "Hoàn thành ôn đến hạn");
+    const entry = await cdp.eval<string>(s2, `localStorage.getItem("${key}")`);
+    assert.equal(JSON.parse(entry).reviews.length, 1);
+    await cdp.eval(s2, 'document.getElementById("fc-undo-btn").click()');
+    await waitFor(() => cdp!.eval(s2, `localStorage.getItem("${key}") === null`), "Hoàn tác thẻ cuối");
+    await cdp.eval(s2, `document.dispatchEvent(new KeyboardEvent("keydown", { key: "4" }))`);
+    const saved = await waitFor(() => cdp!.eval<string>(s2, `localStorage.getItem("${key}")`), "Chấm lại bằng phím 4");
+    assert.equal(JSON.parse(saved).reviews[0].rating, 4);
+    const { targetId: tab3 } = await cdp.send("Target.createTarget", { url: "about:blank" });
+    const { sessionId: s3 } = await cdp.send("Target.attachToTarget", { targetId: tab3, flatten: true });
+    await cdp.send("Page.navigate", { url: APP_URL }, s3);
+    await waitFor(() => cdp!.eval(s3, '!!document.querySelector("#units-container .lesson-row")'), "Mở lại Flashcard offline");
+    assert.equal(await cdp.eval(s3, `localStorage.getItem("${key}")`), saved);
+    await cdp.eval(s3, 'document.getElementById("nav-cards").click()');
+    assert.equal(await cdp.eval(s3, 'document.getElementById("due-flashcard").textContent'), "Ôn tập đến hạn (0)");
+    console.log("  ✓ FSRS offline: lọc hạn, lật, chấm một lần, hoàn tác, phím tắt và mở lại");
     console.log("\nHoàn tất kiểm thử E2E Offline & Upgrade Giai đoạn 1!");
 } finally {
     cdp?.close();

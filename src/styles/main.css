@@ -3580,11 +3580,33 @@ html.dark .fc-tally-chip.is-known {
     font-weight: 700;
 }
 
+#flashcard-screen.is-due-deck :is(.fc-nav-row, [data-fc-action="shuffle"], [data-fc-action="restart"], [data-fc-restart]) {
+    display: none;
+}
+
+#fc-undo-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+#fc-rating-actions kbd {
+    color: white;
+    background: rgba(255, 255, 255, .15);
+}
+
 .fc-grade-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     margin-top: 12px;
+}
+
+#fc-flip-action { grid-template-columns: 1fr; }
+.fc-grade-actions.hidden { display: none; }
+.fc-grade-btn small { display: block; font-size: 11px; margin-top: 3px; }
+.fc-grade-btn:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 480px) {
+    #fc-rating-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .fc-grade-btn {
@@ -3620,6 +3642,9 @@ html.dark .fc-tally-chip.is-known {
     background-color: var(--lib-pine);
     color: #fff7e5;
 }
+
+.fc-grade-btn.is-hard { border: 1px solid #a75b20; background: #a75b20; color: white; }
+.fc-grade-btn.is-easy { border: 1px solid #27689d; background: #27689d; color: white; }
 
 .fc-grade-btn.is-again kbd,
 .fc-grade-btn.is-known kbd {
