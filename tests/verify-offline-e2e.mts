@@ -499,7 +499,7 @@ try {
     await cdp.send("Input.dispatchKeyEvent", { ...space, type: "keyUp" }, s3);
     await waitFor(() => cdp!.eval(s3, 'document.getElementById("fc-counter").textContent === "Thẻ 1 / 2"'), "Hoàn tác từ sai");
     assert.deepEqual((await wrongIds()).sort(), [3, 4]);
-    assert.deepEqual(await masteredIds(), [4], "Hoàn tác giữ nguyên trạng thái đã thuộc trước đó");
+    assert.deepEqual(await masteredIds(), [4, 3], "Hoàn tác FSRS không thu hồi tiến độ đã thuộc");
     assert.equal(await cdp.eval(s3, 'localStorage.getItem("mimi_fsrs:n3:3")'), null);
     await rate(4);
     await waitForNext();

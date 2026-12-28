@@ -439,14 +439,6 @@ export function addMasteredId(id: number): number[] {
     return ids;
 }
 
-export function removeMasteredId(id: number): void {
-    const previous = getMasteredIds();
-    const next = previous.filter(vocabId => vocabId !== id);
-    if (next.length === previous.length) return;
-    writeJson(resolveScopedKey(LEGACY_KEYS.MASTERED_IDS, "mastered_ids"), next);
-    emitMutation("vocab_mastered", { vocabId: id, mastered: false });
-}
-
 export function getStorageSchemaVersion(): number {
     const raw = Number(safeGetItem(STORAGE_SCHEMA_VERSION_KEY));
     return Number.isInteger(raw) && raw > 0 ? raw : 1;

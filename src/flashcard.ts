@@ -38,11 +38,7 @@ const deck = {
     autoSpeak: false,
     completed: false,
     busy: false,
-    lastRating: null as {
-        receipt: ReviewReceipt;
-        index: number;
-        removedMistake: { addedMastery: boolean } | null;
-    } | null,
+    lastRating: null as { receipt: ReviewReceipt; index: number; removedMistake: boolean } | null,
     meta: {
         title: "",
         subtitle: "",
@@ -637,12 +633,11 @@ function countStudyActivity(id: number): void {
     Storage.recordStudyActivity(1);
 }
 
-function clearRememberedMistake(id: number): { addedMastery: boolean } | null {
-    if (!deck.meta.isMistakeDeck || !Storage.isWrongId(id)) return null;
-    const addedMastery = !Storage.getMasteredIds().includes(id);
-    if (addedMastery) Storage.addMasteredId(id);
+function clearRememberedMistake(id: number): boolean {
+    if (!deck.meta.isMistakeDeck || !Storage.isWrongId(id)) return false;
+    Storage.addMasteredId(id);
     Storage.removeWrongId(id);
-    return { addedMastery };
+    return true;
 }
 
 function markPractice(isKnown: boolean): void {
@@ -692,7 +687,7 @@ export async function markCard(rating: Grade): Promise<void> {
         return;
     }
     const remembered = rating === Rating.Good || rating === Rating.Easy;
-    const removedMistake = remembered ? clearRememberedMistake(item.id) : null;
+    const removedMistake = remembered && clearRememberedMistake(item.id);
     deck.lastRating = { receipt, index: deck.index, removedMistake };
     countStudyActivity(item.id);
     deck.grades.set(item.id, rating === Rating.Again ? "again" : "known");
@@ -721,10 +716,8 @@ export async function undoLastRating(): Promise<void> {
         return;
     }
     const id = deck.items[index].id;
-    if (removedMistake) {
-        Storage.addWrongId(id);
-        if (removedMistake.addedMastery) Storage.removeMasteredId(id);
-    }
+    // Mastered progress is shared with Quiz and can also be earned on another device.
+    if (removedMistake) Storage.addWrongId(id);
     deck.grades.delete(id);
     deck.completed = false;
     deck.index = index;
