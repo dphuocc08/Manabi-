@@ -11,6 +11,7 @@ import {
     getOrderedBatchesForLevel,
     isValidManifestUnit,
     loadLevel,
+    setActiveNav,
     showScreen,
     state
 } from "./state";
@@ -146,6 +147,7 @@ export async function selectLevelFromHeader(levelId: string): Promise<void> {
 
 export function selectN3Tab(tabName: string): void {
     state.n3SubjectTab = tabName === "grammar" ? "grammar" : "vocab";
+    setActiveNav("nav-" + state.n3SubjectTab);
     renderCatalogPanels();
 }
 
@@ -493,36 +495,14 @@ export function renderMistakeBanner(): void {
     const count = wrongIds.length;
     const meta = getCurrentLevelMeta();
 
-    const reviewBadge = document.getElementById("nav-review-badge");
-    if (reviewBadge) {
-        reviewBadge.textContent = String(count);
-        reviewBadge.classList.toggle("hidden", count === 0);
-    }
-
     const countEl = document.getElementById("mistake-banner-count");
-    const descEl = document.getElementById("mistake-banner-desc");
-    const actionsEl = document.getElementById("mistake-banner-actions");
     const startBtn = document.getElementById("mistake-banner-start-btn") as HTMLButtonElement | null;
     const flashcardBtn = document.getElementById(
         "mistake-banner-flashcard-btn"
     ) as HTMLButtonElement | null;
-    const cardEl = document.getElementById("mistake-banner-card");
-
-    if (!cardEl) return;
-
-    cardEl.classList.toggle("has-mistakes", count > 0);
     if (countEl) {
         countEl.textContent = `${count} từ (${meta.code})`;
-        countEl.classList.toggle("has-count", count > 0);
-    }
-    if (descEl) {
-        descEl.textContent =
-            count > 0
-                ? `Bạn có ${count} từ ${meta.code} làm sai cần ôn để tự động xóa khỏi sổ tay.`
-                : `Chưa có từ sai nào ở ${meta.code}. Từ làm sai sẽ tự lưu tại đây.`;
-    }
-    if (actionsEl) {
-        actionsEl.classList.toggle("hidden", count === 0);
+        countEl.hidden = count === 0;
     }
     if (startBtn) startBtn.disabled = count === 0;
     if (flashcardBtn) flashcardBtn.disabled = count === 0;

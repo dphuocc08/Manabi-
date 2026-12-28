@@ -11,6 +11,7 @@ export function openMistakeBank(): void {
     const searchInput = document.getElementById("mistake-search-input") as HTMLInputElement | null;
     if (searchInput) searchInput.value = "";
     showScreen("mistake-bank-screen");
+    window.scrollTo(0, 0);
     renderMistakeBankList();
 }
 
@@ -30,11 +31,6 @@ export function renderMistakeBankList(): void {
     const emptyEl = document.getElementById("mistake-bank-empty");
 
     if (countBadge) countBadge.textContent = `${items.length} từ (${meta.code})`;
-    const headerMistakeCount = document.getElementById("header-mistake-count");
-    if (headerMistakeCount) {
-        headerMistakeCount.textContent = String(items.length);
-        headerMistakeCount.classList.toggle("hidden", items.length === 0);
-    }
     if (startAllBtn) startAllBtn.disabled = items.length === 0;
     if (flashcardBtn) flashcardBtn.disabled = items.length === 0;
     if (clearAllBtn) clearAllBtn.disabled = items.length === 0;
@@ -120,6 +116,7 @@ export function clearAllMistakeBank(): void {
 
 export function setupMistakeBankListeners(deps: {
     onBackHome: () => void;
+    onChange: () => void;
     onStartMistakeQuiz: () => void;
     onOpenMistakeFlashcard: () => void;
 }): void {
@@ -142,14 +139,17 @@ export function setupMistakeBankListeners(deps: {
         const removeBtn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-mistake-remove]");
         if (removeBtn?.dataset.mistakeRemove) {
             removeFromMistakeBank(Number(removeBtn.dataset.mistakeRemove));
+            deps.onChange();
             return;
         }
         const actionBtn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-mistake-action]");
         if (!actionBtn) return;
         const action = actionBtn.dataset.mistakeAction;
         if (action === "back") deps.onBackHome();
-        else if (action === "clear-all") clearAllMistakeBank();
-        else if (action === "start-quiz") deps.onStartMistakeQuiz();
+        else if (action === "clear-all") {
+            clearAllMistakeBank();
+            deps.onChange();
+        } else if (action === "start-quiz") deps.onStartMistakeQuiz();
         else if (action === "open-flashcard") deps.onOpenMistakeFlashcard();
     });
 }

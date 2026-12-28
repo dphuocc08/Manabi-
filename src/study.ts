@@ -156,9 +156,6 @@ export function renderStudyHub(options?: { loading?: boolean; levelId?: string }
     const dueFlashcard = byId<HTMLButtonElement>("due-flashcard");
     if (dueFlashcard) dueFlashcard.disabled = loading || count === 0;
 
-    const testCard = byId<HTMLDetailsElement>("mini-test-card");
-    if (testCard) testCard.hidden = false;
-
     const testTitle = byId("mini-test-title");
     if (testTitle) testTitle.textContent = `Kiểm tra ${level}`;
 
@@ -168,13 +165,9 @@ export function renderStudyHub(options?: { loading?: boolean; levelId?: string }
     const canStartTest = !loading && (hasStudiedPool || allLevelVocab.length >= 10);
     const hasActiveExam = Boolean(exam && !exam.done && exam.levelId === state.currentLevel);
 
-    if (testCard && hasActiveExam) {
-        testCard.open = true;
-    }
-
     const testBtn = byId<HTMLButtonElement>("test-start");
     const testNote = byId("test-note");
-    const randomFcBtn = byId<HTMLButtonElement>("mini-random-flashcard");
+    const randomFcBtn = byId<HTMLButtonElement>("nav-btn-flashcard");
     if (testBtn) {
         testBtn.disabled = !canStartTest;
         if (hasActiveExam && exam) {
@@ -204,15 +197,10 @@ export function renderStudyHub(options?: { loading?: boolean; levelId?: string }
     const savedCountEl = byId("saved-vocab-count");
     if (savedCountEl) {
         savedCountEl.textContent = loading ? "Đang tải…" : `${saved.length} từ (${level})`;
-        savedCountEl.classList.toggle("has-count", !loading && saved.length > 0);
+        savedCountEl.hidden = loading || saved.length === 0;
     }
     const savedOpenBtn = byId<HTMLButtonElement>("saved-vocab-open");
     if (savedOpenBtn) savedOpenBtn.disabled = loading;
-
-    const savedActionsEl = byId("saved-vocab-actions");
-    if (savedActionsEl) {
-        savedActionsEl.classList.toggle("hidden", loading || saved.length === 0);
-    }
 
     const savedHomeStartBtn = byId<HTMLButtonElement>("saved-vocab-home-start");
     if (savedHomeStartBtn) {
@@ -726,10 +714,6 @@ export function setupStudyListeners(callbacks: {
             subtitle: `${items.length} từ cần ôn theo lịch lặp lại`,
             levelCode: level
         });
-    });
-
-    byId("mini-random-flashcard")?.addEventListener("click", () => {
-        Flashcard.openRandomFlashcard(20);
     });
 
     byId("test-start")?.addEventListener("click", () => {

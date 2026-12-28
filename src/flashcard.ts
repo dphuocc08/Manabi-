@@ -715,6 +715,7 @@ export function setupFlashcardListeners(callbacks: {
 
     document.addEventListener("keydown", (e) => {
         if (!screen || screen.classList.contains("hidden") || deck.completed) return;
+        if (document.querySelector("dialog[open]") || document.activeElement?.closest("header, #header-nav")) return;
         const tag = document.activeElement ? document.activeElement.tagName : "";
         if (tag === "INPUT" || tag === "TEXTAREA" || e.altKey || e.ctrlKey || e.metaKey) return;
 

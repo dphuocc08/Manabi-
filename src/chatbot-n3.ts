@@ -54,12 +54,9 @@ export function initChatbotWidget(): void {
       border-radius: 999px; padding: 10px 16px;
     }
     .launcher {
-      display: grid; justify-items: center; gap: 13px;
+      display: var(--floating-chat-display, grid); justify-items: center; gap: 13px;
       border: 0; border-radius: 14px; padding: 4px 8px; margin-left: auto;
       color: var(--lib-ink); background: transparent;
-    }
-    @media (max-width: 1100px) {
-      .launcher { display: none; }
     }
     .panel {
       position: absolute; right: 0; bottom: calc(100% + 12px);

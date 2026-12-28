@@ -333,6 +333,20 @@ try {
         "Nút Tài khoản trên giao diện điện thoại"
     );
 
+    const drawerFit = await cdp.eval(ms, `(() => {
+        const drawer = document.getElementById("mobile-sidebar");
+        document.getElementById("side-open").click();
+        const visible = drawer.open && drawer.querySelector("#header-nav").clientWidth > 0;
+        const overflow = drawer.scrollWidth > drawer.clientWidth;
+        document.getElementById("nav-settings").click();
+        const settings = document.getElementById("mode-dialog");
+        const switched = !drawer.open && settings.open;
+        settings.close();
+        return { visible, overflow, switched };
+    })()`);
+    assert.deepEqual(drawerFit, { visible: true, overflow: false, switched: true });
+    console.log("  ✓ Menu điện thoại mở vừa màn hình và đóng trước khi vào cài đặt");
+
     const mobileHeaderFit = await cdp.eval<{
         themeRight: number;
         themeHeight: number;
@@ -477,6 +491,20 @@ try {
         "Tải trang chủ trên máy tính"
     );
 
+    const widths = await cdp.eval(ds, `(() => {
+        const sidebar = document.getElementById("desktop-sidebar");
+        const expanded = sidebar.offsetWidth;
+        document.getElementById("side-toggle").click();
+        return [expanded, sidebar.offsetWidth];
+    })()`);
+    assert.deepEqual(widths, [220, 68]);
+    await cdp.send("Page.reload", {}, ds);
+    await waitFor(() => cdp!.eval<boolean>(ds, `document.getElementById("desktop-sidebar")?.offsetWidth === 68 &&
+        Boolean(document.querySelector("#units-container .lesson-row"))`), "Giữ thanh bên thu gọn khi tải lại");
+    await cdp.eval(ds, `document.getElementById("side-toggle").click()`);
+    assert.equal(await cdp.eval(ds, `document.getElementById("desktop-sidebar").offsetWidth`), 220);
+    console.log("  ✓ Thanh bên thu gọn, ghi nhớ khi tải lại và mở rộng");
+
     // Bơm dữ liệu học Khách (fixture Giai đoạn 0)
     const fixtureRaw = fs.readFileSync(
         path.join(root, "tests/fixtures/phase0-legacy-storage.json"),
@@ -619,6 +647,8 @@ try {
         "Mở màn hình Quiz của A"
     );
 
+    assert.equal(await cdp.eval(ds, `document.getElementById("desktop-sidebar").offsetWidth`), 0,
+        "Ẩn thanh bên trong lúc làm bài");
     await cdp.eval(ds, `document.getElementById("auth-user-menu-btn")?.click()`);
     await cdp.eval(ds, `document.getElementById("account-signout-btn")?.click()`);
 

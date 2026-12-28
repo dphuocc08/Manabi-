@@ -330,9 +330,6 @@ html.dark #progress-screen {
 }
 
 @media (max-width: 950px) {
-    .lib-subnav-primary, .lib-subnav-tools, .lib-review-panel {
-        gap: 8px;
-    }
     .progress-overview {
         grid-template-columns: minmax(0, 1fr);
     }

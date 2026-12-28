@@ -388,6 +388,11 @@ export function getFirstBatchInLevel(levelId?: string): OrderedBatchEntry | null
     return ordered.length > 0 ? ordered[0] : null;
 }
 
+export function setActiveNav(id?: string): void {
+    document.querySelector("#header-nav [aria-current]")?.removeAttribute("aria-current");
+    if (id) document.getElementById(id)?.setAttribute("aria-current", "page");
+}
+
 export function showScreen(screenId: ScreenId): void {
     const screens: ScreenId[] = [
         "selection-screen",
@@ -406,25 +411,16 @@ export function showScreen(screenId: ScreenId): void {
         }
     }
     const statsBar = document.getElementById("stats-bar");
-    const headerNav = document.getElementById("header-nav");
-    const reviewMenuWrap = document.getElementById("nav-review-menu-wrap");
-    const reviewMenuBtn = document.getElementById("nav-review-menu-btn");
     const isQuiz = screenId === "quiz-screen";
     document.body.classList.toggle("is-quiz-active", isQuiz);
     if (statsBar) statsBar.classList.toggle("hidden", !isQuiz);
-    if (headerNav) headerNav.classList.toggle("hidden", isQuiz);
-    if (reviewMenuWrap) reviewMenuWrap.classList.remove("is-open");
-    if (reviewMenuBtn) reviewMenuBtn.setAttribute("aria-expanded", "false");
-
-    const homeNavBtn = document.getElementById("nav-btn-home");
-    const progressNavBtn = document.getElementById("nav-btn-progress");
-    progressNavBtn?.classList.toggle("is-active", screenId === "progress-screen");
-    progressNavBtn?.setAttribute("aria-pressed", String(screenId === "progress-screen"));
-    const mistakesNavBtn = document.getElementById("nav-btn-mistakes");
-    if (homeNavBtn) {
-        homeNavBtn.classList.toggle("is-active", screenId === "selection-screen");
-    }
-    if (mistakesNavBtn) {
-        mistakesNavBtn.classList.toggle("is-active", screenId === "mistake-bank-screen");
-    }
+    if (isQuiz) document.querySelector<HTMLDialogElement>("#mobile-sidebar[open]")?.close();
+    const active: Partial<Record<ScreenId, string>> = {
+        "selection-screen": "nav-btn-home",
+        "progress-screen": "nav-btn-progress",
+        "mistake-bank-screen": "mistake-banner-view-btn",
+        "batch-preview-screen": "nav-vocab",
+        "flashcard-screen": "nav-cards"
+    };
+    setActiveNav(active[screenId]);
 }
