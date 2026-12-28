@@ -145,11 +145,26 @@ export async function loadManifest(): Promise<LevelManifestEntry[]> {
     return state.levels;
 }
 
+const pendingUnits = new Map<string, Promise<RawUnitData | null>>();
+
 async function loadUnitJsonOnce(entry: ManifestUnitRef): Promise<RawUnitData | null> {
     if (!entry || !entry.file) return null;
     if (state.loadedUnitsById.has(entry.id)) {
         return state.loadedUnitsById.get(entry.id) || null;
     }
+    const pending = pendingUnits.get(entry.id);
+    if (pending) return pending;
+
+    const request = fetchUnit(entry);
+    pendingUnits.set(entry.id, request);
+    try {
+        return await request;
+    } finally {
+        pendingUnits.delete(entry.id);
+    }
+}
+
+async function fetchUnit(entry: ManifestUnitRef): Promise<RawUnitData | null> {
     const res = await fetch(assetUrl(entry.file));
     if (!res.ok) {
         throw new Error(`Không thể tải tệp dữ liệu: ${entry.file} (HTTP ${res.status})`);

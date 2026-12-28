@@ -94,6 +94,26 @@ try {
     }
     assert.equal(before, JSON.stringify(fixture));
     ok("Không key cũ nào bị ghi đè chỉ vì mở bản mới (rollback an toàn)");
+
+    const fetchData = createDataFetch(server.config);
+    const requests: string[] = [];
+    g.fetch = (url: string) => {
+        requests.push(url);
+        return fetchData(url);
+    };
+    await Promise.all([State.loadAllLevels(), State.loadLevel("n5")]);
+    assert.equal(requests.length, new Set(requests).size);
+    assert.equal(State.state.allVocab.length, 2240);
+    assert.equal(State.state.currentLevel, "n5");
+    ok("Tìm kiếm toàn bộ khi chuyển sang N5 chỉ tải mỗi bài một lần");
+
+    State.state.loadedUnitsById.delete("n5-bai01");
+    g.fetch = async () => new Response(null, { status: 503 });
+    await assert.rejects(State.loadLevel("n5"), /HTTP 503/);
+    g.fetch = fetchData;
+    await State.loadLevel("n5");
+    assert.ok(State.state.loadedUnitsById.has("n5-bai01"));
+    ok("Có thể tải lại bài sau lỗi mạng");
 } finally {
     await server.close();
 }
