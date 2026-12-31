@@ -3580,11 +3580,52 @@ html.dark .fc-tally-chip.is-known {
     font-weight: 700;
 }
 
+#flashcard-screen.is-due-deck :is(.fc-nav-row, [data-fc-action="shuffle"], [data-fc-action="restart"], [data-fc-restart]) {
+    display: none;
+}
+
+#fc-undo-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+#fc-rating-actions kbd {
+    color: white;
+    background: rgba(255, 255, 255, .15);
+}
+
 .fc-grade-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     margin-top: 12px;
+}
+
+#fc-flip-action { grid-template-columns: 1fr; }
+#fc-practice-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fc-grade-actions.hidden { display: none; }
+.fc-grade-btn small { display: block; font-size: 11px; margin-top: 3px; }
+.fc-grade-btn:disabled { opacity: .5; cursor: not-allowed; }
+#fc-rating-actions span::before {
+    content: "";
+    display: inline-block;
+    width: .72em;
+    height: .72em;
+    margin-right: .32em;
+    border-radius: 50%;
+    background: var(--rating-color);
+    box-shadow: 0 0 0 1px #ffffff55;
+}
+
+#fc-rating-actions .is-again { --rating-color: #ff6565; }
+#fc-rating-actions .is-hard { --rating-color: #ffad41; }
+#fc-rating-actions .is-known { --rating-color: #73d88d; }
+#fc-rating-actions .is-easy { --rating-color: #79c9ff; }
+
+@media (max-width: 540px) {
+    #fc-rating-actions { gap: 5px; }
+    #fc-rating-actions .fc-grade-btn { padding: 10px 2px; }
+    #fc-rating-actions kbd { display: none; }
 }
 
 .fc-grade-btn {
@@ -3620,6 +3661,9 @@ html.dark .fc-tally-chip.is-known {
     background-color: var(--lib-pine);
     color: #fff7e5;
 }
+
+.fc-grade-btn.is-hard { border: 1px solid #a75b20; background: #a75b20; color: white; }
+.fc-grade-btn.is-easy { border: 1px solid #27689d; background: #27689d; color: white; }
 
 .fc-grade-btn.is-again kbd,
 .fc-grade-btn.is-known kbd {

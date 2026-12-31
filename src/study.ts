@@ -1,6 +1,7 @@
 import * as Audio from "./audio";
 import { closeDictationIfOpen, startDictation } from "./dictation";
 import * as Flashcard from "./flashcard";
+import { getDueFlashcards } from "./fsrs-storage";
 import * as Engine from "./quiz-engine";
 import { escapeHtml, getCurrentLevelUnits, getCurrentLevelVocab, state } from "./state";
 import * as Storage from "./storage";
@@ -190,6 +191,19 @@ function renderDailyWord(vocab: VocabItem[]): void {
     };
 }
 
+let dueTimer: number | undefined;
+
+function refreshDueFlashcards(loading = state.isLoadingLevel): void {
+    window.clearTimeout(dueTimer);
+    const button = byId<HTMLButtonElement>("due-flashcard");
+    if (!button) return;
+    const items = loading ? [] : getDueFlashcards(getCurrentLevelVocab(), new Date(), delay => {
+        dueTimer = window.setTimeout(() => refreshDueFlashcards(), Math.min(delay, 2147483647));
+    });
+    button.disabled = loading || !items.length;
+    button.textContent = `Ôn tập đến hạn (${items.length})`;
+}
+
 export function renderStudyHub(options?: { loading?: boolean; levelId?: string }): void {
     renderStreak();
 
@@ -204,8 +218,7 @@ export function renderStudyHub(options?: { loading?: boolean; levelId?: string }
         byId("due-label")!.textContent = loading ? "Đang tải…" : count ? `${count} từ đến hạn` : "Chưa có từ đến hạn";
     }
 
-    const dueFlashcard = byId<HTMLButtonElement>("due-flashcard");
-    if (dueFlashcard) dueFlashcard.disabled = loading || count === 0;
+    if (byId<HTMLDialogElement>("cards-dialog")?.open) refreshDueFlashcards(loading);
 
     const testTitle = byId("mini-test-title");
     if (testTitle) testTitle.textContent = `Kiểm tra ${level}`;
@@ -646,6 +659,14 @@ export function setupStudyListeners(callbacks: {
 
     window.addEventListener("focus", () => renderStudyHub());
     window.addEventListener("storage", () => renderStudyHub());
+    const cardsDialog = byId<HTMLDialogElement>("cards-dialog");
+    cardsDialog?.addEventListener("toggle", () => {
+        if (cardsDialog.open) refreshDueFlashcards();
+        else window.clearTimeout(dueTimer);
+    });
+    document.querySelectorAll('[data-open-dialog="cards-dialog"]').forEach(button => {
+        button.addEventListener("click", () => refreshDueFlashcards());
+    });
     window.addEventListener("mimi-streak-updated", renderStreak);
 
     byId("daily-goal-options")?.addEventListener("click", (event) => {
@@ -755,7 +776,7 @@ export function setupStudyListeners(callbacks: {
 
     byId("due-flashcard")?.addEventListener("click", () => {
         if (state.isLoadingLevel) return;
-        const items = dueItems();
+        const items = getDueFlashcards(getCurrentLevelVocab());
         if (!items.length) {
             renderStudyHub();
             return;
@@ -764,7 +785,8 @@ export function setupStudyListeners(callbacks: {
         Flashcard.openDeck(items, {
             title: `Từ đến hạn ${level}`,
             subtitle: `${items.length} từ cần ôn theo lịch lặp lại`,
-            levelCode: level
+            levelCode: level,
+            isDueDeck: true
         });
     });
 

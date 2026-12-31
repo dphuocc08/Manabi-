@@ -89,6 +89,11 @@ function resolveScopedKey(guestKey: string, userSuffix: string, explicitUserId?:
     return userKey(uid, userSuffix);
 }
 
+export function fsrsStorageKey(level: string, id: number, userId?: string | null): string {
+    const suffix = `fsrs:${level}:${id}`;
+    return resolveScopedKey(`mimi_${suffix}`, suffix, userId);
+}
+
 export function localDay(date: Date = new Date()): number {
     return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
 }

@@ -10,6 +10,9 @@ import {
     state
 } from "./state";
 import * as Storage from "./storage";
+import { Rating, type Grade } from "ts-fsrs";
+import { previewRatings } from "./fsrs";
+import { getDueFlashcards, readCard, saveRating, undoRating, type ReviewReceipt } from "./fsrs-storage";
 import type { VocabItem } from "./types";
 
 interface FlashcardMeta {
@@ -19,6 +22,7 @@ interface FlashcardMeta {
     unitId: string | null;
     part: string | null;
     isMistakeDeck: boolean;
+    isDueDeck: boolean;
 }
 
 const ENTER_CLASSES = ["is-enter-next", "is-enter-prev", "is-enter-rise", "is-enter-shuffle"] as const;
@@ -33,13 +37,16 @@ const deck = {
     showFrontReading: false,
     autoSpeak: false,
     completed: false,
+    busy: false,
+    lastRating: null as { receipt: ReviewReceipt; index: number; removedMistake: boolean } | null,
     meta: {
         title: "",
         subtitle: "",
         levelCode: "N3",
         unitId: null,
         part: null,
-        isMistakeDeck: false
+        isMistakeDeck: false,
+        isDueDeck: false
     } as FlashcardMeta
 };
 
@@ -96,6 +103,8 @@ export function resetFlashcardDeck(): void {
     deck.grades.clear();
     deck.countedActivity.clear();
     deck.completed = false;
+    deck.busy = false;
+    deck.lastRating = null;
 }
 
 export function openDeck(
@@ -112,13 +121,16 @@ export function openDeck(
     deck.grades.clear();
     deck.countedActivity.clear();
     deck.completed = false;
+    deck.busy = false;
+    deck.lastRating = null;
     deck.meta = {
         title: safeMeta.title || "Flashcard từ vựng",
         subtitle: safeMeta.subtitle || `${items.length} thẻ từ vựng`,
         levelCode: safeMeta.levelCode || state.currentLevel.toUpperCase(),
         unitId: safeMeta.unitId || null,
         part: safeMeta.part || null,
-        isMistakeDeck: Boolean(safeMeta.isMistakeDeck)
+        isMistakeDeck: Boolean(safeMeta.isMistakeDeck),
+        isDueDeck: Boolean(safeMeta.isDueDeck)
     };
 
     const vp = byId("fc-card-viewport");
@@ -126,6 +138,7 @@ export function openDeck(
 
     showScreen("flashcard-screen");
     transitionToCard("is-enter-rise", null);
+    byId("fc-card")?.focus({ preventScroll: true });
 
     if (deck.autoSpeak) {
         speakCurrentWord(false);
@@ -313,13 +326,18 @@ function renderDeck(): void {
     const stageWrap = byId("fc-stage-wrap");
     const completeWrap = byId("fc-complete-wrap");
     const quizJumpBtn = byId("fc-start-quiz-btn");
+    byId("flashcard-screen")?.classList.toggle("is-due-deck", deck.meta.isDueDeck);
+    const undoBtn = byId<HTMLButtonElement>("fc-undo-btn");
+    if (undoBtn) undoBtn.disabled = !deck.lastRating || deck.busy;
 
     const total = deck.items.length;
     const { known, again, remaining } = countGrades();
 
     if (levelEl) levelEl.textContent = deck.meta.levelCode;
     if (titleEl) titleEl.textContent = deck.meta.title;
-    if (subtitleEl) subtitleEl.textContent = deck.meta.subtitle;
+    if (subtitleEl) subtitleEl.textContent = deck.meta.isDueDeck
+        ? "Ôn tập đến hạn · FSRS"
+        : `Học tự do · ${deck.meta.subtitle}`;
     if (counterEl) {
         counterEl.textContent = deck.completed
             ? `Hoàn thành ${total}/${total}`
@@ -348,6 +366,8 @@ function renderDeck(): void {
     }
 
     if (deck.completed) {
+        const note = byId("fc-rating-note");
+        if (note) note.textContent = "";
         stageWrap?.classList.add("hidden");
         if (completeWrap) {
             completeWrap.classList.remove("hidden");
@@ -360,6 +380,46 @@ function renderDeck(): void {
     stageWrap?.classList.remove("hidden");
     renderActiveCard();
     syncStackDepth();
+}
+
+function formatDelay(due: Date, now: Date): string {
+    const minutes = Math.max(1, Math.ceil((due.getTime() - now.getTime()) / 60000));
+    if (minutes < 60) return `${minutes} phút`;
+    if (minutes < 1440) return `${Math.ceil(minutes / 60)} giờ`;
+    return `${Math.ceil(minutes / 1440)} ngày`;
+}
+
+function renderRatings(): void {
+    const actions = byId("fc-rating-actions");
+    const flip = byId("fc-flip-action");
+    const item = getCurrentItem();
+    if (!actions || !flip || !item) return;
+    actions.classList.toggle("hidden", !deck.flipped);
+    flip.classList.toggle("hidden", deck.flipped);
+    const practice = byId("fc-practice-actions");
+    practice?.classList.add("hidden");
+    const note = byId("fc-rating-note");
+    if (note) note.textContent = "";
+    if (!deck.flipped) return;
+    try {
+        const now = new Date();
+        const { card, canRate } = readCard(item, now);
+        const options = previewRatings(card, now);
+        if (!canRate && !deck.meta.isDueDeck) practice?.classList.remove("hidden");
+        actions.querySelectorAll<HTMLButtonElement>("[data-fc-rating]").forEach(button => {
+            const rating = Number(button.dataset.fcRating) as Grade;
+            const result = options[rating];
+            button.disabled = !canRate || deck.busy;
+            const label = button.querySelector("[data-fc-delay]");
+            if (label) label.textContent = formatDelay(result.card.due, now);
+        });
+        if (note) note.textContent = canRate
+            ? "Chọn mức để lưu lịch FSRS."
+            : "Thẻ chưa đến hạn. Luyện tự do giữ nguyên lịch FSRS.";
+    } catch {
+        actions.querySelectorAll<HTMLButtonElement>("button").forEach(button => button.disabled = true);
+        if (note) note.textContent = "Không thể đọc lịch ôn của thẻ này.";
+    }
 }
 
 function renderActiveCard(): void {
@@ -377,6 +437,7 @@ function renderActiveCard(): void {
     }
 
     syncFlipState();
+    renderRatings();
 
     const grade = deck.grades.get(item.id);
     const statusPill =
@@ -409,7 +470,7 @@ function renderActiveCard(): void {
                 <div class="fc-word-main jp-text" lang="ja">${escapeHtml(item.word)}</div>
                 ${frontReadingHtml}
             </div>
-            <p class="fc-flip-hint">← Cần ôn lại · Chạm để lật · Đã thuộc →</p>
+            <p class="fc-flip-hint">${deck.meta.isDueDeck ? "Chạm để lật" : "← Cần ôn lại · Chạm để lật · Đã thuộc →"}</p>
         `;
     }
 
@@ -461,7 +522,7 @@ function renderActiveCard(): void {
                 ${exampleHtml}
                 ${noteHtml}
             </div>
-            <p class="fc-flip-hint">← Vuốt trái để ôn lại · Vuốt phải nếu đã thuộc →</p>
+            <p class="fc-flip-hint">${deck.meta.isDueDeck ? "← Quên · Nhớ →" : "← Cần ôn lại · Vuốt để luyện tự do · Đã thuộc →"}</p>
         `;
     }
 }
@@ -477,7 +538,7 @@ function renderCompletePanel(
     container.innerHTML = `
         <div class="fc-complete-card">
             <div class="fc-complete-icon">🃏</div>
-            <h2 class="fc-complete-title">Đã lật xong bộ thẻ!</h2>
+            <h2 class="fc-complete-title">${deck.meta.isDueDeck ? "Đã hoàn thành lượt ôn đến hạn!" : "Đã lật xong bộ thẻ!"}</h2>
             <p class="fc-complete-sub">${escapeHtml(deck.meta.title)} · Thuộc ${counts.known}/${counts.total} thẻ (${pct}%)</p>
             <div class="fc-complete-grid">
                 <div class="fc-stat-box is-known">
@@ -494,7 +555,7 @@ function renderCompletePanel(
                 </div>
             </div>
             <div class="fc-complete-actions">
-                ${againItems.length > 0 ? `<button type="button" class="lib-btn-rust" data-fc-retry-again>↻ Lật lại ${againItems.length} thẻ cần ôn</button>` : ""}
+                ${!deck.meta.isDueDeck && againItems.length > 0 ? `<button type="button" class="lib-btn-rust" data-fc-retry-again>↻ Lật lại ${againItems.length} thẻ cần ôn</button>` : ""}
                 ${hasQuizLink ? `<button type="button" class="lib-btn-primary" data-fc-go-quiz>📝 Làm bài kiểm tra phần này</button>` : ""}
                 <button type="button" class="lib-btn-outline" data-fc-restart>↺ Lật lại từ đầu</button>
                 <button type="button" class="lib-btn-outline" data-fc-home>Về trang chủ</button>
@@ -505,6 +566,7 @@ function renderCompletePanel(
     const retryBtn = container.querySelector<HTMLButtonElement>("[data-fc-retry-again]");
     if (retryBtn) {
         retryBtn.onclick = () => {
+            deck.lastRating = null;
             deck.items = againItems.slice();
             deck.index = 0;
             deck.flipped = false;
@@ -531,7 +593,7 @@ function renderCompletePanel(
 }
 
 export function flipCard(): void {
-    if (deck.completed || deck.items.length === 0) return;
+    if (deck.busy || deck.completed || deck.items.length === 0) return;
     const cardBtn = byId("fc-card");
     if (cardBtn) {
         cardBtn.classList.remove(...ENTER_CLASSES);
@@ -539,9 +601,16 @@ export function flipCard(): void {
     }
     deck.flipped = !deck.flipped;
     syncFlipState();
+    renderRatings();
 }
 
 function advanceOrFinish(exitKind?: string, enterClass?: string): void {
+    if (deck.meta.isDueDeck) {
+        // Another tab may have reviewed an upcoming card since this deck opened.
+        while (deck.items[deck.index + 1] && !getDueFlashcards([deck.items[deck.index + 1]]).length) {
+            deck.items.splice(deck.index + 1, 1);
+        }
+    }
     if (deck.index + 1 < deck.items.length) {
         const outMode = exitKind || "next";
         const inMode = enterClass || "is-enter-next";
@@ -558,31 +627,106 @@ function advanceOrFinish(exitKind?: string, enterClass?: string): void {
     }
 }
 
-export function markCard(isKnown: boolean): void {
-    const item = getCurrentItem();
-    if (!item || deck.completed) return;
+function countStudyActivity(id: number): void {
+    if (deck.countedActivity.has(id)) return;
+    deck.countedActivity.add(id);
+    Storage.recordStudyActivity(1);
+}
 
+function clearRememberedMistake(id: number): boolean {
+    if (!deck.meta.isMistakeDeck || !Storage.isWrongId(id)) return false;
+    Storage.addMasteredId(id);
+    Storage.removeWrongId(id);
+    return true;
+}
+
+function markPractice(isKnown: boolean): void {
+    const item = getCurrentItem();
+    if (!item || deck.completed || deck.busy || deck.meta.isDueDeck) return;
+
+    deck.lastRating = null;
     deck.grades.set(item.id, isKnown ? "known" : "again");
     if (isKnown) {
-        Storage.addMasteredId(item.id);
-        Storage.scheduleReview(item.id, true);
-        if (deck.meta.isMistakeDeck && Storage.isWrongId(item.id)) {
-            Storage.removeWrongId(item.id);
-        }
+        if (!clearRememberedMistake(item.id)) Storage.addMasteredId(item.id);
     } else {
         Storage.addWrongId(item.id);
-        Storage.scheduleReview(item.id, false);
+    }
+    const legacyReview = Storage.getReviewSchedule()[String(item.id)];
+    if (!legacyReview || legacyReview.due <= Date.now()) {
+        Storage.scheduleReview(item.id, isKnown);
     }
 
-    if (!deck.countedActivity.has(item.id)) {
-        deck.countedActivity.add(item.id);
-        Storage.recordStudyActivity(1);
-    }
-
+    countStudyActivity(item.id);
     advanceOrFinish(isKnown ? "known" : "again", "is-enter-rise");
 }
 
+function showRatingError(message: string): void {
+    const note = byId("fc-rating-note");
+    if (note) note.textContent = message;
+}
+
+export async function markCard(rating: Grade): Promise<void> {
+    const item = getCurrentItem();
+    if (!item || deck.completed || !deck.flipped || deck.busy) return;
+    const session = deck.items;
+    deck.busy = true;
+    let receipt: ReviewReceipt | null;
+    try {
+        const { reviewId } = readCard(item);
+        receipt = await saveRating(item, Storage.getActiveUserId(), reviewId, rating);
+    } catch {
+        showRatingError("Không thể lưu đánh giá. Hãy kiểm tra dung lượng lưu trữ và thử lại.");
+        return;
+    } finally {
+        if (session === deck.items) deck.busy = false;
+    }
+    if (session !== deck.items) return;
+    if (!receipt) {
+        if (deck.meta.isDueDeck && !getDueFlashcards([item]).length) advanceOrFinish();
+        else renderRatings();
+        return;
+    }
+    const remembered = rating === Rating.Good || rating === Rating.Easy;
+    const removedMistake = remembered && clearRememberedMistake(item.id);
+    deck.lastRating = { receipt, index: deck.index, removedMistake };
+    countStudyActivity(item.id);
+    deck.grades.set(item.id, rating === Rating.Again ? "again" : "known");
+    advanceOrFinish(rating === Rating.Again ? "again" : "known", "is-enter-rise");
+}
+
+export async function undoLastRating(): Promise<void> {
+    if (!deck.lastRating || deck.busy) return;
+    const session = deck.items;
+    const { receipt, index, removedMistake } = deck.lastRating;
+    deck.busy = true;
+    let undone: boolean;
+    try {
+        undone = await undoRating(receipt);
+    } catch {
+        showRatingError("Không thể hoàn tác đánh giá.");
+        return;
+    } finally {
+        if (session === deck.items) deck.busy = false;
+    }
+    if (session !== deck.items) return;
+    deck.lastRating = null;
+    if (!undone) {
+        renderDeck();
+        showRatingError("Lịch ôn đã thay đổi ở phiên khác.");
+        return;
+    }
+    const id = deck.items[index].id;
+    // Mastered progress is shared with Quiz and can also be earned on another device.
+    if (removedMistake) Storage.addWrongId(id);
+    deck.grades.delete(id);
+    deck.completed = false;
+    deck.index = index;
+    deck.flipped = true;
+    transitionToCard("is-enter-prev", null);
+}
+
 export function prevCard(): void {
+    if (deck.busy || deck.meta.isDueDeck) return;
     if (deck.completed) {
         deck.completed = false;
         deck.index = Math.max(0, deck.items.length - 1);
@@ -599,13 +743,16 @@ export function prevCard(): void {
 }
 
 export function nextCard(): void {
+    if (deck.busy || deck.meta.isDueDeck) return;
     if (deck.completed) return;
     advanceOrFinish("next", "is-enter-next");
 }
 
 export function shuffleDeck(): void {
+    if (deck.busy || deck.meta.isDueDeck) return;
     if (deck.items.length <= 1) return;
     spawnOutgoingGhost("shuffle");
+    deck.lastRating = null;
     deck.items = Engine.shuffle(deck.items.slice());
     deck.index = 0;
     deck.flipped = false;
@@ -615,7 +762,9 @@ export function shuffleDeck(): void {
 }
 
 export function restartDeck(): void {
+    if (deck.busy || deck.meta.isDueDeck) return;
     spawnOutgoingGhost("prev");
+    deck.lastRating = null;
     deck.items = deck.allItems.slice();
     deck.index = 0;
     deck.flipped = false;
@@ -671,6 +820,10 @@ function setupCardSwipe(card: HTMLElement): void {
         moved = false;
         const item = getCurrentItem();
         if (!item || deck.completed || (event.target as Element).closest("[data-fc-noflip]")) return;
+        if (event.pointerType === "mouse") {
+            event.preventDefault();
+            card.focus({ preventScroll: true });
+        }
         returning?.cancel();
         start = {
             id: event.pointerId, x: event.clientX, y: event.clientY, item,
@@ -687,11 +840,12 @@ function setupCardSwipe(card: HTMLElement): void {
         const dx = event ? event.clientX - x : 0;
         const dy = event ? event.clientY - y : 0;
         const released = card.style.transform;
-        const grade = event?.type === "pointerup" && item === getCurrentItem() &&
+        const grade = !deck.busy && (!deck.meta.isDueDeck || deck.flipped) && event?.type === "pointerup" && item === getCurrentItem() &&
             card.getClientRects().length > 0 && canGrade(dx, dy, threshold);
         if (grade) {
             moved = true;
-            markCard(dx > 0);
+            if (deck.meta.isDueDeck) void markCard(dx > 0 ? Rating.Good : Rating.Again);
+            else markPractice(dx > 0);
         } else if (released && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
             returning = card.animate([{ transform: released }, { transform: "none" }], {
                 duration: 160, easing: "ease-out"
@@ -721,7 +875,14 @@ function setupCardSwipe(card: HTMLElement): void {
     });
     card.addEventListener("pointerup", finish);
     card.addEventListener("pointercancel", finish);
-    card.addEventListener("lostpointercapture", finish);
+    card.addEventListener("lostpointercapture", event => {
+        // Chrome can release capture before the first mouse move while the button is still down.
+        if (start?.id === event.pointerId && event.pointerType === "mouse" && (event.buttons & 1)) {
+            card.setPointerCapture(event.pointerId);
+            return;
+        }
+        finish(event);
+    });
     window.addEventListener("blur", () => finish());
     // Browsers can dispatch a click after pointerup, even after a drag.
     card.addEventListener("click", (event) => {
@@ -742,6 +903,13 @@ export function setupFlashcardListeners(callbacks: {
     if (!screen) return;
     const card = byId("fc-card");
     if (card) setupCardSwipe(card);
+    window.addEventListener("storage", () => {
+        if (screen.classList.contains("hidden") || deck.busy || deck.completed) return;
+        const item = getCurrentItem();
+        if (!item) return;
+        if (deck.meta.isDueDeck && !getDueFlashcards([item]).length) advanceOrFinish();
+        else renderRatings();
+    });
 
     screen.addEventListener("animationend", (event) => {
         const target = event.target as HTMLElement | null;
@@ -762,6 +930,12 @@ export function setupFlashcardListeners(callbacks: {
             return;
         }
 
+        const ratingBtn = el.closest<HTMLButtonElement>("[data-fc-rating]");
+        if (ratingBtn) {
+            void markCard(Number(ratingBtn.dataset.fcRating) as Grade);
+            return;
+        }
+
         const actionBtn = el.closest<HTMLButtonElement>("[data-fc-action]");
         if (actionBtn) {
             const act = actionBtn.dataset.fcAction;
@@ -770,9 +944,11 @@ export function setupFlashcardListeners(callbacks: {
             else if (act === "toggle-autospeak") toggleAutoSpeak();
             else if (act === "shuffle") shuffleDeck();
             else if (act === "restart") restartDeck();
-            else if (act === "mark-again") markCard(false);
+            else if (act === "undo") void undoLastRating();
+            else if (act === "mark-again" || act === "mark-known") {
+                if (deck.flipped && !actionBtn.closest(".hidden")) markPractice(act === "mark-known");
+            }
             else if (act === "flip") flipCard();
-            else if (act === "mark-known") markCard(true);
             else if (act === "prev") prevCard();
             else if (act === "next") nextCard();
             else if (act === "start-quiz") startLinkedQuiz();
@@ -786,12 +962,13 @@ export function setupFlashcardListeners(callbacks: {
     });
 
     document.addEventListener("keydown", (e) => {
-        if (!screen || screen.classList.contains("hidden") || deck.completed) return;
+        if (e.repeat || screen.classList.contains("hidden") || deck.completed || deck.busy) return;
         if (document.querySelector("dialog[open]") || document.activeElement?.closest("header, #header-nav")) return;
         const tag = document.activeElement ? document.activeElement.tagName : "";
         if (tag === "INPUT" || tag === "TEXTAREA" || e.altKey || e.ctrlKey || e.metaKey) return;
 
         if (e.key === " ") {
+            if (tag === "BUTTON") return;
             e.preventDefault();
             flipCard();
             return;
@@ -801,14 +978,9 @@ export function setupFlashcardListeners(callbacks: {
             flipCard();
             return;
         }
-        if (e.key === "1") {
+        if (["1", "2", "3", "4"].includes(e.key)) {
             e.preventDefault();
-            markCard(false);
-            return;
-        }
-        if (e.key === "2") {
-            e.preventDefault();
-            markCard(true);
+            void markCard(Number(e.key) as Grade);
             return;
         }
         if (e.key === "ArrowLeft") {

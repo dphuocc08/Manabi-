@@ -549,6 +549,7 @@
                     <span>← Quay lại</span>
                 </button>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button id="fc-undo-btn" type="button" data-fc-action="undo" class="fc-tool-chip" disabled>Hoàn tác đánh giá</button>
                     <span id="fc-level-badge" class="lib-level-chip">N3</span>
                     <span id="fc-counter" class="fc-counter-pill">Thẻ 1 / 25</span>
                 </div>
@@ -599,21 +600,23 @@
                     </div>
                 </div>
 
-                <div class="fc-grade-actions">
-                    <button type="button" data-fc-action="mark-again" class="fc-grade-btn is-again">
-                        <span>↻ Cần ôn lại</span>
-                        <kbd>1</kbd>
-                    </button>
+                <div id="fc-flip-action" class="fc-grade-actions">
                     <button type="button" data-fc-action="flip" class="fc-grade-btn is-flip">
                         <span>Lật thẻ</span>
                         <kbd>Space</kbd>
                     </button>
-                    <button type="button" data-fc-action="mark-known" class="fc-grade-btn is-known">
-                        <span>✓ Đã thuộc</span>
-                        <kbd>2</kbd>
-                    </button>
+                </div>
+                <div id="fc-rating-actions" class="fc-grade-actions hidden" aria-label="Đánh giá mức độ ghi nhớ">
+                    <button type="button" data-fc-rating="1" class="fc-grade-btn is-again"><span>Quên <small data-fc-delay></small></span><kbd>1</kbd></button>
+                    <button type="button" data-fc-rating="2" class="fc-grade-btn is-hard"><span>Khó <small data-fc-delay></small></span><kbd>2</kbd></button>
+                    <button type="button" data-fc-rating="3" class="fc-grade-btn is-known"><span>Nhớ <small data-fc-delay></small></span><kbd>3</kbd></button>
+                    <button type="button" data-fc-rating="4" class="fc-grade-btn is-easy"><span>Dễ <small data-fc-delay></small></span><kbd>4</kbd></button>
                 </div>
 
+                <div id="fc-practice-actions" class="fc-grade-actions hidden" role="group" aria-label="Luyện tự do">
+                    <button type="button" data-fc-action="mark-again" class="fc-grade-btn is-again">Cần ôn lại</button>
+                    <button type="button" data-fc-action="mark-known" class="fc-grade-btn is-known">Đã thuộc</button>
+                </div>
                 <div class="fc-nav-row">
                     <button id="fc-prev-btn" type="button" data-fc-action="prev" class="lib-btn-outline">
                         ← Thẻ trước
@@ -628,6 +631,7 @@
             </div>
 
             <div id="fc-complete-wrap" class="hidden"></div>
+            <p id="fc-rating-note" role="status" class="text-sm mt-2 text-center"></p>
         </section>
 
         <!-- Screen 2: Quiz Interface -->
